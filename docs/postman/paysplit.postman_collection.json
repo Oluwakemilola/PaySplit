@@ -223,8 +223,127 @@
       ]
     },
     {
+      "name": "KYC & Salary Account",
+      "item": [
+        {
+          "name": "Submit BVN Identity (Dojah Sandbox)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.expect(json.data.idNumberMasked).to.eql('*******2222');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idType\": \"BVN\",\n  \"idNumber\": \"22222222222\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/kyc/identity", "host": ["{{baseUrl}}"], "path": ["api", "v1", "kyc", "identity"] }
+          }
+        },
+        {
+          "name": "Submit Liveness Selfie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.expect(pm.response.json().data.status).to.eql('APPROVED');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"image\": \"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/kyc/liveness", "host": ["{{baseUrl}}"], "path": ["api", "v1", "kyc", "liveness"] }
+          }
+        },
+        {
+          "name": "Provision Salary Account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 201', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "pm.expect(pm.response.json().data.accountNumber).to.be.a('string');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/salary-account", "host": ["{{baseUrl}}"], "path": ["api", "v1", "salary-account"] }
+          }
+        },
+        {
+          "name": "Get Salary Account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/salary-account", "host": ["{{baseUrl}}"], "path": ["api", "v1", "salary-account"] }
+          }
+        }
+      ]
+    },
+    {
       "name": "Idempotency and failure cases",
       "item": [
+        {
+          "name": "Unverified KYC Blocked From Salary Account (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 403', function () { pm.response.to.have.status(403); });",
+                  "pm.expect(pm.response.json().error.code).to.eql('KYC_NOT_APPROVED');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/salary-account", "host": ["{{baseUrl}}"], "path": ["api", "v1", "salary-account"] }
+          }
+        },
         {
           "name": "Customer Blocked From Admin Stats (403)",
           "event": [

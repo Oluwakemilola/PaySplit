@@ -21,3 +21,10 @@
 11. **Refresh token rotation with family revocation:** Every refresh atomically revokes the used `Session` and creates a successor in the same `familyId`. Presenting an already-revoked refresh token revokes the entire session family.
 12. **Passwords are never trimmed:** `validators/auth.js` and `services/auth.js` avoid `.trim()` on password inputs so spaces remain part of the credential as required by `AGENTS.md` §11.
 13. **Notification deduplication at DB level:** `Notification` enforces a unique compound index on `(userId, event, refId)`. Replays return `{ deduplicated: true }` without sending duplicate emails.
+
+## Phase 3 (KYC, Eligibility, Collection Account)
+
+14. **Dojah liveness via REST `POST /api/v1/ml/liveness`:** Aligned with `AGENTS.md` §16.1 so both BVN and NIN users pass a base64 selfie image through `POST /api/v1/kyc/liveness`, while `POST /api/v1/webhooks/kyc/dojah` remains supported for asynchronous widget/callback updates.
+15. **JSON body limit increased to `2mb`:** Base64 selfie images on `POST /api/v1/kyc/liveness` exceed `100kb`; raised `LIMITS.BODY_LIMIT` to `'2mb'` while enforcing `2_000_000` char max in `validators/kyc.js`.
+16. **Defense-in-depth KYC checks:** `requireKycApproved` guards restricted routes and `services/salaryAccount.js` re-checks `user.kycStatus === 'APPROVED'` inside the service layer.
+17. **Paystack test-mode DVA bank slug:** When `PAYSTACK_SECRET_KEY` starts with `sk_test_`, `paystack.adapter.js` defaults `preferred_bank` to `'test-bank'`, otherwise `'titan-paystack'`.

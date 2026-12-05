@@ -38,3 +38,19 @@ export function securityAlertTemplate({ firstName, summary, ip, timestamp }) {
     html: `<p>Hello ${safeName},</p><p>Security notice: <strong>${safeSummary}</strong></p><p>Time: ${safeTime}<br/>IP: ${safeIp}</p><p>If this was not you, reset your password immediately.</p>`
   };
 }
+
+export function kycResultTemplate({ firstName, status, reason = null }) {
+  const safeName = escapeHtml(firstName);
+  const safeStatus = escapeHtml(status);
+  const nextMessage =
+    status === 'APPROVED'
+      ? 'Your identity verification is approved. You can now provision your salary account and activate split rules.'
+      : reason || 'Please review your verification status in PaySplit for the next step.';
+  const safeNext = escapeHtml(nextMessage);
+
+  return {
+    subject: `PaySplit identity verification update: ${status}`,
+    text: `Hello ${firstName},\n\nYour KYC verification status is now: ${status}.\n${nextMessage}`,
+    html: `<p>Hello ${safeName},</p><p>Your KYC verification status is now: <strong>${safeStatus}</strong>.</p><p>${safeNext}</p>`
+  };
+}

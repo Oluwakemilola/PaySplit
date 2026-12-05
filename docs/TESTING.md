@@ -54,3 +54,23 @@ All automated integration tests must connect to a MongoDB Atlas database whose n
 ### 6. Admin Seed & Role Guard
 - **Seed command:** `npm run seed:admin`
 - **Negative:** Customer calling `GET /api/v1/admin/stats` receives `403 FORBIDDEN`. Seeded admin receives `200 OK`.
+
+## Phase 3: Manual Scenarios (KYC & Dedicated Salary Account)
+
+- **Dojah Sandbox Test Data:** BVN `22222222222`, NIN `70123456789` (with `DOJAH_BASE_URL=https://sandbox.dojah.io`).
+
+### 1. Negative: Provision Salary Account Before KYC
+- **Request:** `POST /api/v1/salary-account` as an email-verified user with `kycStatus !== APPROVED`.
+- **Expected:** `403 Forbidden`, `error.code === "KYC_NOT_APPROVED"`.
+
+### 2. Submit Identity (BVN or NIN)
+- **Request:** `POST /api/v1/kyc/identity` with `{ "idType": "BVN", "idNumber": "22222222222" }`.
+- **Expected:** `200 OK`, `data.idNumberMasked === "*******2222"`, `data.status === "IN_PROGRESS"`. Verify `KycRecord.idNumberEncrypted` is encrypted in MongoDB and raw BVN is absent from logs and `AuditLog`.
+
+### 3. Submit Liveness Selfie
+- **Request:** `POST /api/v1/kyc/liveness` with `{ "image": "data:image/jpeg;base64,..." }`.
+- **Expected:** `200 OK`, `data.status === "APPROVED"`. Check Mailtrap for `KYC_RESULT` email and `GET /api/v1/me` for `eligibility.canTransact === true`.
+
+### 4. Idempotent Collection Account Provisioning
+- **Request:** `POST /api/v1/salary-account` twice consecutively.
+- **Expected:** First returns `201 Created` (`accountNumber`, `bankName`, `accountName`); second returns `200 OK` with the exact same account details without calling Paystack a second time.

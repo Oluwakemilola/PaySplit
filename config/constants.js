@@ -169,7 +169,27 @@ export const LIMITS = Object.freeze({
   DEFAULT_PAGE: 1,
   DEFAULT_LIMIT: 20,
   MAX_LIMIT: 100,
-  BODY_LIMIT: '100kb',
+  BODY_LIMIT: '2mb',
   UNVERIFIED_PER_TRANSFER_KOBO: 0,
   UNVERIFIED_DAILY_KOBO: 0
 });
+
+export const KYC_TIERS = Object.freeze({
+  UNVERIFIED: 'UNVERIFIED',
+  VERIFIED: 'VERIFIED'
+});
+
+export function getTierLimits(kycStatus, env) {
+  if (kycStatus === KYC_STATUSES.APPROVED) {
+    return {
+      tier: KYC_TIERS.VERIFIED,
+      perTransferKobo: env?.LIMIT_PER_TRANSFER_KOBO ?? 50_000_000,
+      dailyKobo: env?.LIMIT_DAILY_KOBO ?? 200_000_000
+    };
+  }
+  return {
+    tier: KYC_TIERS.UNVERIFIED,
+    perTransferKobo: LIMITS.UNVERIFIED_PER_TRANSFER_KOBO,
+    dailyKobo: LIMITS.UNVERIFIED_DAILY_KOBO
+  };
+}

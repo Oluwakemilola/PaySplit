@@ -17,6 +17,12 @@ tags:
     description: Registration, email OTP verification, login, token refresh, and password recovery
   - name: Me
     description: Current user profile, onboarding state, eligibility, and notification preferences
+  - name: KYC
+    description: Regional identity and liveness verification
+  - name: SalaryAccount
+    description: Dedicated virtual salary collection account provisioning and retrieval
+  - name: Webhooks
+    description: Signed provider webhook receivers
   - name: Admin
     description: Restricted platform administration endpoints
 components:
@@ -509,3 +515,114 @@ paths:
           description: Platform stats
         '403':
           description: Forbidden for non-admin users
+  /api/v1/kyc/identity:
+    post:
+      tags: [KYC]
+      summary: Submit Nigeria BVN or NIN for identity verification
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idType, idNumber]
+              properties:
+                idType: { type: string, enum: [BVN, NIN], example: BVN }
+                idNumber: { type: string, example: '22222222222' }
+      responses:
+        '200':
+          description: Identity submitted (returns masked identifier only)
+        '403':
+          description: Email not verified
+        '422':
+          description: Profile incomplete or unsupported region
+  /api/v1/kyc/identity/confirm:
+    post:
+      tags: [KYC]
+      summary: Submit verification code if required by regional KYC provider
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, example: '123456' }
+      responses:
+        '200':
+          description: Confirmation processed
+        '422':
+          description: Confirmation not required or KYC not started
+  /api/v1/kyc/liveness:
+    post:
+      tags: [KYC]
+      summary: Submit base64 selfie image for Dojah liveness verification
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: { type: string, example: 'data:image/jpeg;base64,/9j/4AAQ...' }
+      responses:
+        '200':
+          description: Liveness verified and overall KYC status updated
+        '422':
+          description: Identity verification must be completed first
+  /api/v1/kyc/status:
+    get:
+      tags: [KYC]
+      summary: Get current KYC status, masked ID, tier limits, and nextStep
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: KYC status retrieved
+  /api/v1/webhooks/kyc/{provider}:
+    post:
+      tags: [Webhooks]
+      summary: Receive signed KYC provider webhook updates
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+            example: dojah
+      responses:
+        '200':
+          description: Webhook acknowledged
+        '401':
+          description: Invalid webhook signature
+  /api/v1/salary-account:
+    post:
+      tags: [SalaryAccount]
+      summary: Idempotently provision a dedicated salary collection account (KYC APPROVED required)
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Salary collection account provisioned
+        '200':
+          description: Existing salary collection account returned
+        '403':
+          description: KYC not approved or email not verified
+    get:
+      tags: [SalaryAccount]
+      summary: Get the authenticated user's dedicated salary collection account
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Salary account details
+        '404':
+          description: Salary account not yet provisioned

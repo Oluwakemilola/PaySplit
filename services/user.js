@@ -1,4 +1,5 @@
-import { KYC_STATUSES } from '../config/constants.js';
+import { KYC_STATUSES, SALARY_ACCOUNT_STATUSES } from '../config/constants.js';
+import { SalaryAccount } from '../models/SalaryAccount.js';
 import { User } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
 import { getNextExpectedPayday } from '../utils/dates.js';
@@ -54,8 +55,19 @@ export function buildOnboarding(user, { hasSalaryAccount = false, hasSplitRule =
  * Outputs: Sanitized user profile with onboarding and eligibility state.
  * Dependencies: models/User.js, services/audit.js, utils/dates.js.
  */
-export function createUserService({ UserModel = User, auditService } = {}) {
-  function formatProfile(user) {
+export function createUserService({
+  UserModel = User,
+  SalaryAccountModel = SalaryAccount,
+  auditService
+} = {}) {
+  async function formatProfile(user) {
+    const salaryAccount = await SalaryAccountModel.findOne({ userId: user._id })
+      .select('status')
+      .lean();
+    const hasSalaryAccount = Boolean(
+      salaryAccount && salaryAccount.status === SALARY_ACCOUNT_STATUSES.ACTIVE
+    );
+
     return {
       id: String(user._id),
       firstName: user.firstName,
@@ -70,7 +82,7 @@ export function createUserService({ UserModel = User, auditService } = {}) {
       monthlySalary: user.monthlySalary,
       expectedPayday: user.expectedPayday,
       nextExpectedPayday: getNextExpectedPayday(user.expectedPayday),
-      onboarding: buildOnboarding(user),
+      onboarding: buildOnboarding(user, { hasSalaryAccount }),
       eligibility: buildEligibility(user),
       createdAt: user.createdAt,
       updatedAt: user.updatedAt
