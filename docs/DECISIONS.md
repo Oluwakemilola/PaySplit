@@ -6,4 +6,11 @@
 2. **Follow `AGENTS.md` §18 cut list for PDF / International KYC / Push-SMS / Sentry:** JSON receipts and CSV statements are implemented; PDF generation, international KYC adapters, push/SMS, MFA, and Sentry are out of scope unless time permits, keeping the port/router abstractions intact.
 3. **Admin authentication endpoints:** Admins use the shared `/api/v1/auth/*` endpoints (login, refresh, logout, forgot-password, reset-password, change-password) while `GET/PATCH /api/v1/admin/*` routes enforce `role === 'ADMIN'`.
 4. **Paystack transfer reference format:** Paystack requires `16-50` characters matching `[a-z0-9_-]`. `<executionItemId>-a<attempt>` (27+ lowercase hex + `-a1`) satisfies this constraint.
-5. **KYC provider confirmed as Dojah:** Configured `.env.development.example` with `DOJAH_APP_ID`, `DOJAH_SECRET_KEY`, `DOJAH_BASE_URL=https://sandbox.dojah.io`, and optional `DOJAH_WEBHOOK_SECRET`, and created `spikes/03-dojah.js` using Dojah's documented sandbox credentials/endpoints (testing both official demo IDs and optional real/custom IDs + selfie image).
+5. **KYC provider confirmed as Dojah:** Configured `.env.development.example` with `DOJAH_APP_ID`, `DOJAH_SECRET_KEY`, `DOJAH_BASE_URL=https://sandbox.dojah.io`, and optional `DOJAH_WEBHOOK_SECRET`, and created `spikes/03-dojah.js` using Dojah's documented sandbox credentials/endpoints.
+
+## Phase 1 (Foundation)
+
+6. **`config/env.js` explicit `loadEnv()` / `validateEnv()` separation:** `index.js` calls `loadEnv()` at boot and fails fast on missing or invalid variables. `createApp({ env })` accepts injected config so unit tests can exercise HTTP routes and middleware without requiring live Atlas/provider secrets, while production startup still enforces strict boot validation.
+7. **Express 5 read-only `req.query` handling in `middlewares/validate.js`:** Express 5 exposes `req.query` as a getter-only property; `validate` stores parsed `params`, `query`, and `body` on `req.validated` and updates `req.body` only.
+8. **CSP relaxation scoped strictly to `/docs`:** Global `helmet()` keeps strict Content-Security-Policy on all API routes while `/docs` relaxes CSP so Swagger UI assets render cleanly in browsers.
+9. **Raw body capture for webhooks:** `express.json({ verify })` captures raw bytes into `req.rawBody` from Phase 1 onward so Paystack (`HMAC-SHA512`) and Dojah (`HMAC-SHA256`) signature checks never rely on re-serialized JSON.

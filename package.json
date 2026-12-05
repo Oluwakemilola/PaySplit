@@ -11,10 +11,10 @@
     "start": "node index.js",
     "dev": "node --watch index.js",
     "seed:admin": "node scripts/seedAdmin.js",
-    "test": "node --test tests/",
-    "test:unit": "node --test tests/unit/",
-    "test:integration": "node --test tests/integration/",
-    "test:coverage": "node --test --experimental-test-coverage tests/"
+    "test": "node --test \"tests/**/*.test.js\"",
+    "test:unit": "node --test \"tests/unit/*.test.js\"",
+    "test:integration": "node --test \"tests/integration/*.test.js\"",
+    "test:coverage": "node --test --experimental-test-coverage \"tests/**/*.test.js\""
   },
   "dependencies": {
     "bcrypt": "6.0.0",

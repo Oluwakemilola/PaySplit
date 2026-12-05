@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { validateEnv } from '../../config/env.js';
+import { assertTestDatabaseUri } from '../helpers/db.js';
+import { buildTestEnv } from '../helpers/testApp.js';
+
+describe('config/env & test db guard', () => {
+  it('validates a complete configuration', () => {
+    const env = buildTestEnv();
+    assert.equal(env.NODE_ENV, 'test');
+    assert.deepEqual(env.CLIENT_URLS, ['http://localhost:3000']);
+    assert.equal(env.LIMIT_PER_TRANSFER_KOBO, 50_000_000);
+  });
+
+  it('fails fast when required env variables are missing or invalid', () => {
+    assert.throws(() => validateEnv({}), /Invalid environment configuration/);
+    assert.throws(
+      () =>
+        buildTestEnv({
+          ENCRYPTION_KEY: 'too-short'
+        }),
+      /ENCRYPTION_KEY/
+    );
+    assert.throws(
+      () =>
+        buildTestEnv({
+          JWT_ACCESS_SECRET: 'same-secret-must-be-at-least-32-chars-long',
+          JWT_REFRESH_SECRET: 'same-secret-must-be-at-least-32-chars-long'
+        }),
+      /must differ/
+    );
+  });
+
+  it('refuses integration test URIs whose database name does not end in _test', () => {
+    assert.equal(
+      assertTestDatabaseUri('mongodb+srv://user:pass@cluster.mongodb.net/paysplit_test?retryWrites=true'),
+      'paysplit_test'
+    );
+    assert.throws(
+      () => assertTestDatabaseUri('mongodb+srv://user:pass@cluster.mongodb.net/paysplit_prod'),
+      /must end with "_test"/
+    );
+    assert.throws(() => assertTestDatabaseUri(''), /required/);
+  });
+});

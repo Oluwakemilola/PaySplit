@@ -1,0 +1,179 @@
+openapi: 3.0.3
+info:
+  title: PaySplit API
+  version: 1.0.0
+  description: >
+    Backend API and double-entry ledger engine for PaySplit, a salary-splitting
+    service routing confirmed pay-ins into internal Wallets and external Beneficiaries.
+servers:
+  - url: http://localhost:4000
+    description: Local development server
+  - url: https://paysplit-api.onrender.com
+    description: Render production server
+tags:
+  - name: Ops
+    description: Liveness and readiness probes
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    jobsSecret:
+      type: apiKey
+      in: header
+      name: x-jobs-secret
+  schemas:
+    SuccessEnvelope:
+      type: object
+      required:
+        - success
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: OK
+        data:
+          nullable: true
+    ErrorEnvelope:
+      type: object
+      required:
+        - success
+        - error
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+              example: Request validation failed
+            details:
+              type: array
+              items:
+                type: object
+    HealthData:
+      type: object
+      required:
+        - status
+        - uptimeSeconds
+        - timestamp
+      properties:
+        status:
+          type: string
+          example: ok
+        uptimeSeconds:
+          type: integer
+          example: 42
+        timestamp:
+          type: string
+          format: date-time
+    ReadyData:
+      type: object
+      required:
+        - status
+        - database
+        - timestamp
+      properties:
+        status:
+          type: string
+          example: ready
+        database:
+          type: string
+          example: connected
+        timestamp:
+          type: string
+          format: date-time
+paths:
+  /health:
+    get:
+      tags:
+        - Ops
+      summary: Liveness probe
+      responses:
+        '200':
+          description: Service process is alive
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/HealthData'
+  /ready:
+    get:
+      tags:
+        - Ops
+      summary: Readiness probe (checks MongoDB connection)
+      responses:
+        '200':
+          description: Service is connected to MongoDB and ready
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ReadyData'
+        '503':
+          description: Database connection is not ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/health:
+    get:
+      tags:
+        - Ops
+      summary: Versioned liveness probe
+      responses:
+        '200':
+          description: Service process is alive
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/HealthData'
+  /api/v1/ready:
+    get:
+      tags:
+        - Ops
+      summary: Versioned readiness probe
+      responses:
+        '200':
+          description: Service is connected to MongoDB and ready
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ReadyData'
+        '503':
+          description: Database connection is not ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
