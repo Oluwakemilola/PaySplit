@@ -14,3 +14,10 @@
 7. **Express 5 read-only `req.query` handling in `middlewares/validate.js`:** Express 5 exposes `req.query` as a getter-only property; `validate` stores parsed `params`, `query`, and `body` on `req.validated` and updates `req.body` only.
 8. **CSP relaxation scoped strictly to `/docs`:** Global `helmet()` keeps strict Content-Security-Policy on all API routes while `/docs` relaxes CSP so Swagger UI assets render cleanly in browsers.
 9. **Raw body capture for webhooks:** `express.json({ verify })` captures raw bytes into `req.rawBody` from Phase 1 onward so Paystack (`HMAC-SHA512`) and Dojah (`HMAC-SHA256`) signature checks never rely on re-serialized JSON.
+
+## Phase 2 (Auth, Users, Audit, Notifications)
+
+10. **Session-backed JWT access verification:** `authenticate` verifies both the JWT signature (`JWT_ACCESS_SECRET`) and that the backing `Session` (`sid`) has `revokedAt === null`. This guarantees `logout`, `reset-password`, `change-password`, and refresh reuse detection immediately invalidate active access tokens.
+11. **Refresh token rotation with family revocation:** Every refresh atomically revokes the used `Session` and creates a successor in the same `familyId`. Presenting an already-revoked refresh token revokes the entire session family.
+12. **Passwords are never trimmed:** `validators/auth.js` and `services/auth.js` avoid `.trim()` on password inputs so spaces remain part of the credential as required by `AGENTS.md` §11.
+13. **Notification deduplication at DB level:** `Notification` enforces a unique compound index on `(userId, event, refId)`. Replays return `{ deduplicated: true }` without sending duplicate emails.

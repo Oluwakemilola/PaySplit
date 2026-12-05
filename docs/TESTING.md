@@ -14,37 +14,43 @@ All automated integration tests must connect to a MongoDB Atlas database whose n
 ## Phase 0: Running Feasibility Spikes
 
 1. Copy `.env.development.example` to `.env.development.local` and fill in your sandbox credentials.
-2. Run each spike script individually:
-   - MongoDB Atlas transactions: `node spikes/01-mongo-transaction.js`
-   - Paystack APIs: `node spikes/02-paystack.js`
-   - Paystack webhook receiver: `node spikes/02b-paystack-webhook-receiver.js`
-   - Dojah sandbox (demo + optional real IDs/selfie):
-     - `node spikes/03-dojah.js`
-     - `node spikes/03-dojah.js --bvn=<11-digits> --nin=<11-digits> --selfie=./path/to/selfie.jpg`
-   - Mailtrap SMTP: `node spikes/04-mailtrap.js`
+2. Run each spike script individually (`01-mongo-transaction.js`, `02-paystack.js`, `02b-paystack-webhook-receiver.js`, `03-dojah.js`, `04-mailtrap.js`).
 3. Record observed outputs in `docs/SPIKE_REPORT.md`.
 
 ## Phase 1: Manual Scenarios (Ops & Foundation)
 
-### 1. Liveness Probe
-- **Preconditions:** Server running (`npm run dev` or Render URL).
-- **Request:** `GET /health`
-- **Expected:** `200 OK`, `X-Request-Id` header present, body `{ "success": true, "message": "Service is healthy", "data": { "status": "ok", ... } }`.
+1. `GET /health` -> `200 OK`, `X-Request-Id` header, `data.status === "ok"`.
+2. `GET /ready` -> `200 OK`, `data.database === "connected"`.
+3. `GET /docs/` -> `200 OK`, renders Swagger UI.
+4. `GET /api/v1/unknown` -> `404 Not Found` (`ROUTE_NOT_FOUND`).
+5. `GET /health` with `Origin: https://evil.example.com` -> `403 Forbidden` (`CORS_FORBIDDEN`).
 
-### 2. Readiness Probe (Connected)
-- **Preconditions:** Server connected to MongoDB Atlas.
-- **Request:** `GET /ready`
-- **Expected:** `200 OK`, body `{ "success": true, "message": "Service is ready", "data": { "status": "ready", "database": "connected", ... } }`.
+## Phase 2: Manual Scenarios (Auth, Profile, Admin RBAC)
 
-### 3. OpenAPI / Swagger UI
-- **Preconditions:** Server running.
-- **Request:** `GET /docs/` in a browser.
-- **Expected:** `200 OK`, renders Swagger UI loaded from `docs/openapi.yaml`.
+### 1. Signup & Welcome OTP
+- **Request:** `POST /api/v1/auth/signup` with `{ firstName, lastName, email, password, confirmPassword }`.
+- **Expected:** `201 Created`, `data.user.emailVerified === false`. Check Mailtrap inbox for 6-digit OTP; check `AuditLog` (`AUTH_SIGNUP`) and `Notification` (`WELCOME_VERIFY`).
 
-### 4. Negative: Unknown Route
-- **Request:** `GET /api/v1/unknown`
-- **Expected:** `404 Not Found`, body `{ "success": false, "error": { "code": "ROUTE_NOT_FOUND", "message": "..." } }`.
+### 2. Verify Email (Valid & Negative OTP)
+- **Request:** `POST /api/v1/auth/verify-email` with `{ email, otp }`.
+- **Expected:** `200 OK`, `data.user.emailVerified === true`.
+- **Negative:** Submitting an invalid OTP 5 times triggers `429 OTP_ATTEMPTS_EXCEEDED` on the 6th try; expired OTP (>10 min) returns `400 INVALID_OTP`.
 
-### 5. Negative: Disallowed CORS Origin
-- **Request:** `GET /health` with header `Origin: https://evil.example.com`
-- **Expected:** `403 Forbidden`, body `{ "success": false, "error": { "code": "CORS_FORBIDDEN", "message": "..." } }`.
+### 3. Login, Lockout & Generic 401
+- **Request:** `POST /api/v1/auth/login` with `{ email, password }`.
+- **Expected:** `200 OK`, returns `accessToken` + `refreshToken` and creates a `Session` + `SECURITY_ALERT` notification/email.
+- **Negative:** Unknown email and wrong password both return `401 INVALID_CREDENTIALS`; 5 wrong attempts lock the account (`429 ACCOUNT_LOCKED`).
+
+### 4. Refresh Rotation & Reuse Detection
+- **Request:** `POST /api/v1/auth/refresh` with `{ refreshToken }`.
+- **Expected:** `200 OK`, returns new pair. Reusing the old `refreshToken` returns `401 INVALID_REFRESH_TOKEN` and revokes the whole session family.
+
+### 5. Profile Setup (`GET /me` & `PATCH /me`)
+- **Preconditions:** Verified email (`emailVerified: true`).
+- **Request:** `PATCH /api/v1/me` with `{ country: "NG", phone: "+2348012345678", employerName: "Talent Nation", monthlySalary: 60000000, expectedPayday: 25 }`.
+- **Expected:** `200 OK`, `onboarding.profileCompleted === true`, `eligibility.nextStep === "COMPLETE_KYC"`, `nextExpectedPayday` formatted `YYYY-MM-DD`.
+- **Negative:** Unverified user gets `403 EMAIL_NOT_VERIFIED`.
+
+### 6. Admin Seed & Role Guard
+- **Seed command:** `npm run seed:admin`
+- **Negative:** Customer calling `GET /api/v1/admin/stats` receives `403 FORBIDDEN`. Seeded admin receives `200 OK`.

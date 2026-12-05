@@ -64,11 +64,19 @@ export function createApp(options = {}) {
     })
   );
 
-  const limiters = createRateLimiters(env.NODE_ENV === 'test');
+  const limiters = options.limiters || createRateLimiters(env.NODE_ENV === 'test');
   app.use('/api/v1', limiters.api);
 
   app.use(createHealthRouter({ checkDatabaseReady: options.checkDatabaseReady }));
-  app.use('/api/v1', createApiRouter({ checkDatabaseReady: options.checkDatabaseReady, limiters }));
+  app.use(
+    '/api/v1',
+    createApiRouter({
+      env,
+      checkDatabaseReady: options.checkDatabaseReady,
+      limiters,
+      providers: options.providers
+    })
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);
