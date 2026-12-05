@@ -54,7 +54,7 @@ export function createApp(options = {}) {
     })
   );
 
-  // Paystack and Dojah sign raw request bytes, so preserve buf on req.rawBody before JSON parsing.
+  // Paystack and QoreID sign raw request bytes, so preserve buf on req.rawBody before JSON parsing.
   app.use(
     express.json({
       limit: LIMITS.BODY_LIMIT,

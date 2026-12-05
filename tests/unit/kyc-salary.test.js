@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { describe, it } from 'node:test';
 import { KYC_ID_TYPES, KYC_STATUSES, SALARY_ACCOUNT_STATUSES } from '../../config/constants.js';
 import { requireKycApproved } from '../../middlewares/requireKycApproved.js';
-import { createDojahAdapter, mapDojahStatus } from '../../providers/kyc/dojah.adapter.js';
+import { createQoreidAdapter, mapQoreidStatus } from '../../providers/kyc/qoreid.adapter.js';
 import { selectKycProvider } from '../../providers/kyc/index.js';
 import { createPaystackAdapter } from '../../providers/payment/paystack.adapter.js';
 import { createKycService } from '../../services/kyc.js';
@@ -11,50 +11,79 @@ import { createSalaryAccountService } from '../../services/salaryAccount.js';
 import { decryptSensitive } from '../../utils/crypto.js';
 import { buildTestEnv } from '../helpers/testApp.js';
 
-describe('Phase 3: KYC, Dojah/Paystack adapters, eligibility, and SalaryAccount', () => {
-  it('Dojah adapter sends AppId + raw Authorization headers and maps BVN/NIN/liveness/webhooks', async () => {
-    const env = buildTestEnv({ DOJAH_WEBHOOK_SECRET: 'wh_secret_123' });
+describe('Phase 3: KYC, QoreID/Paystack adapters, eligibility, and SalaryAccount', () => {
+  it('QoreID adapter exchanges token, sends Bearer auth, maps BVN/NIN/face-verification and webhooks', async () => {
+    const env = buildTestEnv();
     const captured = [];
 
     const mockFetch = async (url, init) => {
       captured.push({ url, init });
-      if (url.includes('/kyc/bvn')) {
+      if (url.endsWith('/token')) {
         return new Response(
-          JSON.stringify({ entity: { first_name: 'Ada', last_name: 'Obi', reference_id: 'dj-1' } }),
+          JSON.stringify({ accessToken: 'qoreid_bearer_tok', expiresIn: 3600 }),
           { status: 200 }
         );
       }
-      if (url.includes('/ml/liveness')) {
+      if (url.includes('/v1/ng/identities/bvn-basic/')) {
         return new Response(
-          JSON.stringify({ entity: { liveness: { liveness_check: true, liveness_probability: 0.99 } } }),
+          JSON.stringify({
+            id: 1781,
+            status: { state: 'complete', status: 'verified' },
+            summary: { bvn_check: { status: 'EXACT_MATCH' } },
+            bvn: { firstname: 'Bunch', lastname: 'Dillon' }
+          }),
           { status: 200 }
         );
       }
-      return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
+      if (url.endsWith('/v1/ng/identities/face-verification/bvn')) {
+        return new Response(
+          JSON.stringify({
+            id: 1782,
+            status: { state: 'complete', status: 'verified' },
+            verification: { status: 'EXACT_MATCH', confidenceScore: 98.4, match: true }
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({ message: 'Not found' }), { status: 404 });
     };
 
-    const dojah = createDojahAdapter(env, mockFetch);
-    const bvnRes = await dojah.startKyc({ idType: KYC_ID_TYPES.BVN, idNumber: '22222222222' });
+    const qoreid = createQoreidAdapter(env, mockFetch);
+    const bvnRes = await qoreid.startKyc({
+      idType: KYC_ID_TYPES.BVN,
+      idNumber: '95888168924',
+      user: { firstName: 'Bunch', lastName: 'Dillon' }
+    });
+    assert.equal(bvnRes.provider, 'QOREID');
     assert.equal(bvnRes.identityVerified, true);
-    assert.equal(captured[0].init.headers.AppId, env.DOJAH_APP_ID);
-    assert.equal(captured[0].init.headers.Authorization, env.DOJAH_SECRET_KEY);
+    assert.equal(captured[0].url, `${env.QOREID_BASE_URL}/token`);
+    assert.equal(captured[1].init.headers.Authorization, 'Bearer qoreid_bearer_tok');
 
-    const liveRes = await dojah.submitLiveness({ image: 'data:image/jpeg;base64,abc' });
+    const liveRes = await qoreid.submitLiveness({
+      image: 'data:image/jpeg;base64,abc123',
+      idType: KYC_ID_TYPES.BVN,
+      idNumber: '95888168924'
+    });
     assert.equal(liveRes.livenessVerified, true);
-    assert.equal(liveRes.livenessScore, 0.99);
+    assert.equal(liveRes.livenessScore, 98.4);
+    assert.equal(JSON.parse(captured[2].init.body).photoBase64, 'abc123');
+    // Cached token is reused on subsequent calls without hitting /token again.
+    assert.equal(captured.filter((c) => c.url.endsWith('/token')).length, 1);
 
-    const rawBody = Buffer.from(JSON.stringify({ reference_id: 'dj-1', verification_status: 'success' }));
-    const sig = crypto.createHmac('sha256', 'wh_secret_123').update(rawBody).digest('hex');
-    assert.equal(dojah.verifyWebhookSignature(rawBody, { 'x-dojah-signature': sig }), true);
-    assert.equal(dojah.verifyWebhookSignature(rawBody, { 'x-dojah-signature': '00'.repeat(32) }), false);
-    assert.equal(mapDojahStatus('pending'), KYC_STATUSES.PENDING_REVIEW);
-    assert.equal(mapDojahStatus('rejected'), KYC_STATUSES.REJECTED);
+    const rawBody = Buffer.from(
+      JSON.stringify({ id: '1782', status: { state: 'complete', status: 'verified' } })
+    );
+    const sig = crypto.createHmac('sha512', env.QOREID_SECRET).update(rawBody).digest('hex');
+    assert.equal(qoreid.verifyWebhookSignature(rawBody, { 'x-verifyme-signature': sig }), true);
+    assert.equal(qoreid.verifyWebhookSignature(rawBody, { 'x-verifyme-signature': '00'.repeat(64) }), false);
+    assert.equal(mapQoreidStatus('pending'), KYC_STATUSES.PENDING_REVIEW);
+    assert.equal(mapQoreidStatus('rejected'), KYC_STATUSES.REJECTED);
   });
 
-  it('region router selects Dojah for NG and rejects unsupported countries', () => {
+  it('region router selects QoreID for NG and rejects unsupported countries', () => {
     const env = buildTestEnv();
     const provider = selectKycProvider('NG', { env });
-    assert.equal(provider.name, 'DOJAH');
+    assert.equal(provider.name, 'QOREID');
     assert.throws(() => selectKycProvider('US', { env }), {
       statusCode: 422,
       code: 'UNSUPPORTED_KYC_REGION'
@@ -216,19 +245,20 @@ describe('Phase 3: KYC, Dojah/Paystack adapters, eligibility, and SalaryAccount'
         NG: {
           async startKyc() {
             return {
-              provider: 'DOJAH',
+              provider: 'QOREID',
               identityVerified: true,
               status: KYC_STATUSES.IN_PROGRESS,
-              providerRef: 'dj-ref-1',
+              providerRef: 'qid-ref-1',
               verifiedName: { firstName: 'Ada', lastName: 'Obi' }
             };
           },
-          async submitLiveness() {
+          async submitLiveness({ idNumber }) {
+            assert.equal(idNumber, '22222222222');
             return {
-              provider: 'DOJAH',
+              provider: 'QOREID',
               livenessVerified: true,
               status: KYC_STATUSES.APPROVED,
-              livenessScore: 0.98
+              livenessScore: 98
             };
           }
         }

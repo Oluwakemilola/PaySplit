@@ -1,5 +1,6 @@
 import { KYC_STATUSES, SALARY_ACCOUNT_STATUSES } from '../config/constants.js';
 import { SalaryAccount } from '../models/SalaryAccount.js';
+import { SplitRule } from '../models/SplitRule.js';
 import { User } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
 import { getNextExpectedPayday } from '../utils/dates.js';
@@ -58,12 +59,14 @@ export function buildOnboarding(user, { hasSalaryAccount = false, hasSplitRule =
 export function createUserService({
   UserModel = User,
   SalaryAccountModel = SalaryAccount,
+  SplitRuleModel = SplitRule,
   auditService
 } = {}) {
   async function formatProfile(user) {
-    const salaryAccount = await SalaryAccountModel.findOne({ userId: user._id })
-      .select('status')
-      .lean();
+    const [salaryAccount, ruleCount] = await Promise.all([
+      SalaryAccountModel.findOne({ userId: user._id }).select('status').lean(),
+      SplitRuleModel.countDocuments({ userId: user._id, deletedAt: null })
+    ]);
     const hasSalaryAccount = Boolean(
       salaryAccount && salaryAccount.status === SALARY_ACCOUNT_STATUSES.ACTIVE
     );
@@ -82,7 +85,7 @@ export function createUserService({
       monthlySalary: user.monthlySalary,
       expectedPayday: user.expectedPayday,
       nextExpectedPayday: getNextExpectedPayday(user.expectedPayday),
-      onboarding: buildOnboarding(user, { hasSalaryAccount }),
+      onboarding: buildOnboarding(user, { hasSalaryAccount, hasSplitRule: ruleCount > 0 }),
       eligibility: buildEligibility(user),
       createdAt: user.createdAt,
       updatedAt: user.updatedAt

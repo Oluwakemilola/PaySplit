@@ -1,5 +1,6 @@
 import { NOTIFICATION_EVENTS } from '../config/constants.js';
 import { Notification } from '../models/Notification.js';
+import { ApiError } from '../utils/ApiError.js';
 import { logger as defaultLogger } from '../utils/logger.js';
 
 function isEmailEnabledForEvent(user, event, mandatory) {
@@ -90,6 +91,48 @@ export function createNotificationService({
       }
 
       return { notification, deduplicated: false, emailSent };
+    },
+
+    async listNotifications(userId, { unreadOnly = false, page, limit, skip }) {
+      const filter = { userId };
+      if (unreadOnly) {
+        filter.readAt = null;
+      }
+
+      const [items, total, unreadCount] = await Promise.all([
+        NotificationModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+        NotificationModel.countDocuments(filter),
+        NotificationModel.countDocuments({ userId, readAt: null })
+      ]);
+
+      return {
+        items: items.map((n) => ({ ...n, id: String(n._id) })),
+        total,
+        unreadCount,
+        page,
+        limit
+      };
+    },
+
+    async markAsRead(userId, notificationId) {
+      const updated = await NotificationModel.findOneAndUpdate(
+        { _id: notificationId, userId },
+        { $set: { readAt: new Date() } },
+        { new: true }
+      ).lean();
+
+      if (!updated) {
+        throw ApiError.notFound('Notification not found', 'NOTIFICATION_NOT_FOUND');
+      }
+      return { ...updated, id: String(updated._id) };
+    },
+
+    async markAllAsRead(userId) {
+      const result = await NotificationModel.updateMany(
+        { userId, readAt: null },
+        { $set: { readAt: new Date() } }
+      );
+      return { markedCount: result.modifiedCount || 0 };
     }
   };
 }

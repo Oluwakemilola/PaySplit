@@ -1,11 +1,11 @@
 import { ApiError } from '../../utils/ApiError.js';
-import { createDojahAdapter } from './dojah.adapter.js';
+import { createQoreidAdapter } from './qoreid.adapter.js';
 
 /**
  * Responsibility: Route regional KYC verification requests to the appropriate VerificationProvider adapter.
  * Inputs: User country code, runtime env, and optional test adapter overrides.
  * Outputs: VerificationProvider implementation matching the region.
- * Dependencies: providers/kyc/dojah.adapter.js, utils/ApiError.js.
+ * Dependencies: providers/kyc/qoreid.adapter.js, utils/ApiError.js.
  */
 export function selectKycProvider(country, { env, customAdapters = {} } = {}) {
   const normalizedCountry = String(country || '').trim().toUpperCase();
@@ -14,7 +14,7 @@ export function selectKycProvider(country, { env, customAdapters = {} } = {}) {
   }
 
   if (normalizedCountry === 'NG') {
-    return createDojahAdapter(env);
+    return createQoreidAdapter(env);
   }
 
   throw ApiError.unprocessable(

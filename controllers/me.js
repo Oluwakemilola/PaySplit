@@ -8,7 +8,7 @@ function reqMeta(req) {
   };
 }
 
-export function createMeController({ userService }) {
+export function createMeController({ userService, dataExportService }) {
   return {
     async getMe(req, res) {
       const profile = await userService.getMe(req.user.id);
@@ -32,6 +32,11 @@ export function createMeController({ userService }) {
         reqMeta(req)
       );
       return sendSuccess(res, { message: 'Notification preferences updated', data: prefs });
+    },
+
+    async exportData(req, res) {
+      const payload = await dataExportService.exportUserData(req.user.id);
+      return sendSuccess(res, { message: 'User data exported', data: payload });
     }
   };
 }

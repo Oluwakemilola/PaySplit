@@ -46,24 +46,20 @@
 
 ---
 
-## 3. Dojah Sandbox (KYC: BVN, NIN, Liveness)
+## 3. QoreID Sandbox (KYC: BVN, NIN, Biometric Face Verification)
 
-- **Status:** Doc-verified; pending live run (`node spikes/03-dojah.js`)
-- **Base URLs & Auth Headers:**
-  - Sandbox Base URL: `https://sandbox.dojah.io` (Production: `https://api.dojah.io`)
-  - Headers: `AppId: <DOJAH_APP_ID>` and `Authorization: <DOJAH_SECRET_KEY>` (**raw key, no `Bearer` prefix**)
+- **Status:** Doc-verified; pending live run (`node spikes/03-qoreid.js`) — switched from Dojah to QoreID-only (see `docs/DECISIONS.md` #36–#37).
+- **Base URL & Auth:**
+  - Base URL: `https://api.qoreid.com` (`QOREID_BASE_URL`)
+  - Token Endpoint: `POST /token` with `{ clientId: <QOREID_CLIENT_ID>, secret: <QOREID_SECRET> }` returning Bearer `accessToken` (`Authorization: Bearer <accessToken>`).
 - **Official Sandbox Test Data:**
-  - Demo BVN: `22222222222`
-  - Demo NIN: `70123456789`
+  - Demo BVN: `95888168924` (`Bunch Dillon`, phone `08000000000`) or `22222222222` (`Samson Jabo`)
+  - Demo NIN: `63184876213` (`Bunch Dillon`, phone `08000000000`) or `18482561982` (`Guion Audi`)
 - **Endpoints & Doc Links:**
-  - BVN Lookup: `GET /api/v1/kyc/bvn?bvn=22222222222` — https://docs.dojah.io/docs/bvn-lookup
-  - NIN Lookup: `GET /api/v1/kyc/nin?nin=70123456789` — https://docs.dojah.io/docs/nin-lookup
-  - Standalone Liveness Check (REST API taking base64 image): `POST /api/v1/ml/liveness` (`{ image: "data:image/jpeg;base64,..." }`) — https://docs.dojah.io/docs/liveness-check
-  - BVN + Selfie Biometric Match (REST API taking base64 image): `POST /api/v1/kyc/bvn/verify` (`{ bvn, selfie_image, threshold }`) — https://docs.dojah.io/docs/bvn-selfie-verification
-  - Widget / Webhook Flow: `POST /api/v1/webhook/subscribe` (`service: "kyc_widget"`), webhook signed via `x-dojah-signature` (HMAC-SHA256) — https://docs.dojah.io/docs/webhooks
-- **Key Doc Findings (`AGENTS.md` §16.1 confirmation):**
-  - Dojah supports **both** a direct REST API taking a base64 selfie image (`POST /api/v1/ml/liveness` and `POST /api/v1/kyc/bvn/verify`) **and** the EasyOnboard widget + webhook flow (`x-dojah-signature`).
-  - **Pending live test:** Verify in `sandbox.dojah.io` whether `POST /api/v1/ml/liveness` and `POST /api/v1/kyc/bvn/verify` return mock responses in sandbox mode or require `api.dojah.io` (live wallet) with a real selfie/BVN, and record the exact JSON response shapes once executed.
+  - BVN (Basic) Lookup: `POST /v1/ng/identities/bvn-basic/{idNumber}` (`{ firstname, lastname }`) — https://docs.qoreid.com/docs/bvn-basic
+  - NIN (with NIN) Lookup: `POST /v1/ng/identities/nin/{idNumber}` (`{ firstname, lastname }`) — https://docs.qoreid.com/docs/nin-with-nin
+  - Face Verification (BVN / NIN + base64 selfie): `POST /v1/ng/identities/face-verification/bvn` & `POST /v1/ng/identities/face-verification/nin` (`{ idNumber, photoBase64 }`) — https://docs.qoreid.com/reference/photo-matching
+  - Webhooks: QoreID (`docs.qoreid.com`) documents asynchronous result payloads without a separate webhook secret; VerifyMe/QoreID webhook verification uses `x-verifyme-signature` (HMAC-SHA512 keyed with `QOREID_SECRET`).
 
 ---
 

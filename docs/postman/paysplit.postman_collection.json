@@ -55,6 +55,26 @@
             "header": [],
             "url": { "raw": "{{baseUrl}}/ready", "host": ["{{baseUrl}}"], "path": ["ready"] }
           }
+        },
+        {
+          "name": "Trigger Sweeper Job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.expect(pm.response.json().data).to.have.property('acquired');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "x-jobs-secret", "value": "{{jobsSecret}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/internal/jobs/sweep", "host": ["{{baseUrl}}"], "path": ["api", "v1", "internal", "jobs", "sweep"] }
+          }
         }
       ]
     },
@@ -180,7 +200,8 @@
                 "exec": [
                   "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
                   "const json = pm.response.json();",
-                  "pm.expect(json.data.eligibility).to.be.an('object');"
+                  "pm.expect(json.data.eligibility).to.be.an('object');",
+                  "pm.environment.set('targetUserId', json.data.id);"
                 ],
                 "type": "text/javascript"
               }
@@ -226,7 +247,7 @@
       "name": "KYC & Salary Account",
       "item": [
         {
-          "name": "Submit BVN Identity (Dojah Sandbox)",
+          "name": "Submit BVN Identity (QoreID Sandbox)",
           "event": [
             {
               "listen": "test",
@@ -234,7 +255,7 @@
                 "exec": [
                   "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
                   "const json = pm.response.json();",
-                  "pm.expect(json.data.idNumberMasked).to.eql('*******2222');"
+                  "pm.expect(json.data.idNumberMasked).to.eql('*******8924');"
                 ],
                 "type": "text/javascript"
               }
@@ -248,7 +269,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"idType\": \"BVN\",\n  \"idNumber\": \"22222222222\"\n}"
+              "raw": "{\n  \"idType\": \"BVN\",\n  \"idNumber\": \"95888168924\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/v1/kyc/identity", "host": ["{{baseUrl}}"], "path": ["api", "v1", "kyc", "identity"] }
           }
@@ -322,8 +343,543 @@
       ]
     },
     {
+      "name": "Wallets, Beneficiaries & Split Rules",
+      "item": [
+        {
+          "name": "Create Wallet",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+                  "pm.environment.set('walletId', pm.response.json().data.id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Emergency Savings\",\n  \"category\": \"SAVINGS\",\n  \"targetAmount\": 50000000\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/wallets", "host": ["{{baseUrl}}"], "path": ["api", "v1", "wallets"] }
+          }
+        },
+        {
+          "name": "Wallet Move To Salary",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 500000\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/wallets/{{walletId}}/move-to-salary", "host": ["{{baseUrl}}"], "path": ["api", "v1", "wallets", "{{walletId}}", "move-to-salary"] }
+          }
+        },
+        {
+          "name": "List Banks",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.expect(pm.response.json().data).to.be.an('array');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/banks", "host": ["{{baseUrl}}"], "path": ["api", "v1", "banks"] }
+          }
+        },
+        {
+          "name": "Create Beneficiary",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+                  "pm.environment.set('beneficiaryId', pm.response.json().data.id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mother\",\n  \"category\": \"FAMILY\",\n  \"bankCode\": \"058\",\n  \"bankName\": \"GTBank\",\n  \"accountNumber\": \"0001234567\",\n  \"narration\": \"Monthly support\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/beneficiaries", "host": ["{{baseUrl}}"], "path": ["api", "v1", "beneficiaries"] }
+          }
+        },
+        {
+          "name": "Create Draft Split Rule (Wallet)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+                  "pm.environment.set('splitRuleId', pm.response.json().data.rule.id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Save 200k\",\n  \"destinationType\": \"WALLET\",\n  \"destinationId\": \"{{walletId}}\",\n  \"allocationType\": \"FIXED\",\n  \"value\": 20000000,\n  \"priority\": 1\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/split-rules", "host": ["{{baseUrl}}"], "path": ["api", "v1", "split-rules"] }
+          }
+        },
+        {
+          "name": "Activate Split Rule",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.expect(pm.response.json().data.rule.status).to.eql('ACTIVE');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/split-rules/{{splitRuleId}}/activate", "host": ["{{baseUrl}}"], "path": ["api", "v1", "split-rules", "{{splitRuleId}}", "activate"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Splits & Run Now",
+      "item": [
+        {
+          "name": "Preview Run Now",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status is 200', function () { pm.response.to.have.status(200); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/splits/run-now/preview", "host": ["{{baseUrl}}"], "path": ["api", "v1", "splits", "run-now", "preview"] }
+          }
+        },
+        {
+          "name": "Confirm Run Now",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 or 422 when none pending', function () { pm.expect(pm.response.code).to.be.oneOf([200, 422]); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/splits/run-now", "host": ["{{baseUrl}}"], "path": ["api", "v1", "splits", "run-now"] }
+          }
+        },
+        {
+          "name": "List Split Executions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "const items = pm.response.json().data;",
+                  "if (items && items.length > 0) { pm.environment.set('executionId', items[0].id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/splits", "host": ["{{baseUrl}}"], "path": ["api", "v1", "splits"] }
+          }
+        },
+        {
+          "name": "Get Split Execution Detail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status is 200', function () { pm.response.to.have.status(200); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/splits/{{executionId}}", "host": ["{{baseUrl}}"], "path": ["api", "v1", "splits", "{{executionId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard, Transactions & Export",
+      "item": [
+        {
+          "name": "Get Dashboard",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status is 200', function () { pm.response.to.have.status(200); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/dashboard", "host": ["{{baseUrl}}"], "path": ["api", "v1", "dashboard"] }
+          }
+        },
+        {
+          "name": "List Transactions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "const items = pm.response.json().data;",
+                  "if (items && items.length > 0) { pm.environment.set('transactionId', items[0].id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/transactions", "host": ["{{baseUrl}}"], "path": ["api", "v1", "transactions"] }
+          }
+        },
+        {
+          "name": "Get Transaction Receipt",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status is 200 or 422 if pending', function () { pm.expect(pm.response.code).to.be.oneOf([200, 422]); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/transactions/{{transactionId}}/receipt", "host": ["{{baseUrl}}"], "path": ["api", "v1", "transactions", "{{transactionId}}", "receipt"] }
+          }
+        },
+        {
+          "name": "Download CSV Statement",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status is 200', function () { pm.response.to.have.status(200); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/statements?from=2026-01-01&to=2026-12-31&format=csv",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "statements"],
+              "query": [
+                { "key": "from", "value": "2026-01-01" },
+                { "key": "to", "value": "2026-12-31" },
+                { "key": "format", "value": "csv" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Notifications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status is 200', function () { pm.response.to.have.status(200); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/notifications", "host": ["{{baseUrl}}"], "path": ["api", "v1", "notifications"] }
+          }
+        },
+        {
+          "name": "Export User Data",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status is 200', function () { pm.response.to.have.status(200); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/me/export", "host": ["{{baseUrl}}"], "path": ["api", "v1", "me", "export"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Admin Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.environment.set('adminAccessToken', pm.response.json().data.tokens.accessToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@paysplit.local\",\n  \"password\": \"ReplaceWithStrongPassword123!\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "v1", "auth", "login"] }
+          }
+        },
+        {
+          "name": "Admin Stats",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status is 200', function () { pm.response.to.have.status(200); });"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/stats", "host": ["{{baseUrl}}"], "path": ["api", "v1", "admin", "stats"] }
+          }
+        },
+        {
+          "name": "Admin List Users",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+                  "const users = pm.response.json().data;",
+                  "if (users && users.length > 0) { pm.environment.set('targetUserId', users[0].id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/users", "host": ["{{baseUrl}}"], "path": ["api", "v1", "admin", "users"] }
+          }
+        },
+        {
+          "name": "Admin Initiate Test Pay-In",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201 or 422 if user ineligible', function () { pm.expect(pm.response.code).to.be.oneOf([201, 422]); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminAccessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{targetUserId}}\",\n  \"amount\": 60000000\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/payins", "host": ["{{baseUrl}}"], "path": ["api", "v1", "admin", "payins"] }
+          }
+        },
+        {
+          "name": "Admin Reconciliation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', function () { pm.response.to.have.status(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/admin/reconciliation?status=OPEN", "host": ["{{baseUrl}}"], "path": ["api", "v1", "admin", "reconciliation"], "query": [{ "key": "status", "value": "OPEN" }] }
+          }
+        }
+      ]
+    },
+    {
       "name": "Idempotency and failure cases",
       "item": [
+        {
+          "name": "Paystack Webhook With Invalid Signature Returns 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 401', function () { pm.response.to.have.status(401); });",
+                  "pm.expect(pm.response.json().error.code).to.eql('INVALID_WEBHOOK_SIGNATURE');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-paystack-signature", "value": "invalid-signature" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"event\":\"charge.success\",\"data\":{\"reference\":\"bad\"}}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/webhooks/paystack", "host": ["{{baseUrl}}"], "path": ["api", "v1", "webhooks", "paystack"] }
+          }
+        },
+        {
+          "name": "Run Now Missing Idempotency-Key Returns 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 400', function () { pm.response.to.have.status(400); });",
+                  "pm.expect(pm.response.json().error.code).to.eql('IDEMPOTENCY_KEY_REQUIRED');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": { "raw": "{{baseUrl}}/api/v1/splits/run-now", "host": ["{{baseUrl}}"], "path": ["api", "v1", "splits", "run-now"] }
+          }
+        },
+        {
+          "name": "Second Split Rule For Same Wallet Returns 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 409', function () { pm.response.to.have.status(409); });",
+                  "const json = pm.response.json();",
+                  "pm.expect(json.error.code).to.eql('RULE_ALREADY_EXISTS');",
+                  "pm.expect(json.error.details.existingRuleId).to.eql(pm.environment.get('splitRuleId'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Duplicate Rule\",\n  \"destinationType\": \"WALLET\",\n  \"destinationId\": \"{{walletId}}\",\n  \"allocationType\": \"FIXED\",\n  \"value\": 1000000,\n  \"priority\": 2\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/v1/split-rules", "host": ["{{baseUrl}}"], "path": ["api", "v1", "split-rules"] }
+          }
+        },
         {
           "name": "Unverified KYC Blocked From Salary Account (403)",
           "event": [
@@ -386,6 +942,26 @@
               "raw": "{\n  \"email\": \"nonexistent@example.com\",\n  \"password\": \"WrongPass123\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/v1/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "v1", "auth", "login"] }
+          }
+        },
+        {
+          "name": "Invalid Jobs Secret Returns 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 401', function () { pm.response.to.have.status(401); });",
+                  "pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "x-jobs-secret", "value": "wrong-secret" }],
+            "url": { "raw": "{{baseUrl}}/api/v1/internal/jobs/sweep", "host": ["{{baseUrl}}"], "path": ["api", "v1", "internal", "jobs", "sweep"] }
           }
         }
       ]

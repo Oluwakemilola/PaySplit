@@ -3,7 +3,7 @@ import { KycRecord } from '../models/KycRecord.js';
 import { User } from '../models/User.js';
 import { selectKycProvider } from '../providers/kyc/index.js';
 import { ApiError } from '../utils/ApiError.js';
-import { encryptSensitive, maskLast4 } from '../utils/crypto.js';
+import { decryptSensitive, encryptSensitive, maskLast4 } from '../utils/crypto.js';
 import { kycResultTemplate } from './emailTemplates/index.js';
 
 function nextStepForKyc(record, user) {
@@ -203,7 +203,8 @@ export function createKycService({
       }
 
       const provider = selectKycProvider(user.country, { env, customAdapters: customKycAdapters });
-      const result = await provider.submitLiveness({ image, idType: record.idType, user });
+      const idNumber = decryptSensitive(record.idNumberEncrypted, env.ENCRYPTION_KEY);
+      const result = await provider.submitLiveness({ image, idType: record.idType, idNumber, user });
 
       // Overall KYC becomes APPROVED only after both identity and liveness pass.
       const livenessStatus = result.livenessVerified ? 'VERIFIED' : 'FAILED';
@@ -266,7 +267,7 @@ export function createKycService({
 
     async handleWebhook({ providerName, rawBody, headers, payload }) {
       const normalizedProvider = String(providerName || '').trim().toUpperCase();
-      if (normalizedProvider !== 'DOJAH') {
+      if (normalizedProvider !== 'QOREID') {
         throw ApiError.notFound('Unsupported KYC webhook provider', 'UNSUPPORTED_WEBHOOK_PROVIDER');
       }
 

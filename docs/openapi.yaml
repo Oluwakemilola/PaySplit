@@ -21,6 +21,20 @@ tags:
     description: Regional identity and liveness verification
   - name: SalaryAccount
     description: Dedicated virtual salary collection account provisioning and retrieval
+  - name: Wallets
+    description: Internal savings bucket wallets with optional targets
+  - name: Beneficiaries
+    description: Supported banks, account resolution, and external payout recipients
+  - name: SplitRules
+    description: Prioritized fixed and percentage salary split rules
+  - name: Splits
+    description: Split execution history, Run Now preview/confirm, and transfer retries
+  - name: Transactions
+    description: Financial transaction history, JSON receipts, and CSV statements
+  - name: Dashboard
+    description: Balances, period summaries, expected salary dates, and analytics
+  - name: Notifications
+    description: In-app notifications inbox
   - name: Webhooks
     description: Signed provider webhook receivers
   - name: Admin
@@ -504,6 +518,15 @@ paths:
       responses:
         '200':
           description: Preferences updated
+  /api/v1/me/export:
+    get:
+      tags: [Me]
+      summary: Export all user account, destination, split, and transaction data as JSON (masked PII)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User data export generated
   /api/v1/admin/stats:
     get:
       tags: [Admin]
@@ -512,9 +535,133 @@ paths:
         - bearerAuth: []
       responses:
         '200':
-          description: Platform stats
+          description: Platform stats (separates live confirmed salary from admin test pay-ins)
         '403':
           description: Forbidden for non-admin users
+  /api/v1/admin/users:
+    get:
+      tags: [Admin]
+      summary: Search and filter registered users with pay-in eligibility flag and reason
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: kycStatus
+          in: query
+          schema: { type: string }
+      responses:
+        '200': { description: Users retrieved }
+  /api/v1/admin/users/{id}:
+    get:
+      tags: [Admin]
+      summary: Inspect user profile, KYC (masked), salary account, wallets, masked beneficiaries, rules, and executions
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: User detail retrieved }
+        '404': { description: User not found }
+  /api/v1/admin/salary-transactions:
+    get:
+      tags: [Admin]
+      summary: List platform salary payments with filters
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Salary transactions retrieved }
+  /api/v1/admin/salary-transactions/{id}:
+    get:
+      tags: [Admin]
+      summary: Inspect a single salary payment and its split execution breakdown
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Salary transaction detail retrieved }
+  /api/v1/admin/payins:
+    post:
+      tags: [Admin]
+      summary: Initiate an admin test pay-in via Paystack test flow for an eligible user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId, amount]
+              properties:
+                userId: { type: string }
+                amount: { type: integer, example: 50000000 }
+      responses:
+        '201': { description: Pending AdminPayinRun created with Paystack authorizationUrl }
+        '422': { description: Target user ineligible for pay-in }
+    get:
+      tags: [Admin]
+      summary: List admin-initiated pay-in test runs
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Admin pay-in runs retrieved }
+  /api/v1/admin/payins/{id}:
+    get:
+      tags: [Admin]
+      summary: Inspect an admin test pay-in run and resulting execution
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Admin pay-in run retrieved }
+  /api/v1/admin/reconciliation:
+    get:
+      tags: [Admin]
+      summary: List ledger and provider reconciliation issues
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [OPEN, RESOLVED] }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200': { description: Reconciliation issues retrieved }
+  /api/v1/admin/me:
+    patch:
+      tags: [Admin]
+      summary: Update authenticated admin profile (firstName, lastName, phone)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Admin profile updated }
+  /api/v1/internal/jobs/sweep:
+    post:
+      tags: [Ops]
+      summary: Run distributed lock-guarded recovery sweeper and reconciliation check
+      security:
+        - jobsSecret: []
+      responses:
+        '200': { description: Sweep completed or skipped while another worker holds the lock }
+        '401': { description: Missing or invalid x-jobs-secret header }
   /api/v1/kyc/identity:
     post:
       tags: [KYC]
@@ -561,7 +708,7 @@ paths:
   /api/v1/kyc/liveness:
     post:
       tags: [KYC]
-      summary: Submit base64 selfie image for Dojah liveness verification
+      summary: Submit base64 selfie image for QoreID biometric face verification
       security:
         - bearerAuth: []
       requestBody:
@@ -597,7 +744,7 @@ paths:
           required: true
           schema:
             type: string
-            example: dojah
+            example: qoreid
       responses:
         '200':
           description: Webhook acknowledged
@@ -626,3 +773,532 @@ paths:
           description: Salary account details
         '404':
           description: Salary account not yet provisioned
+  /api/v1/wallets:
+    post:
+      tags: [Wallets]
+      summary: Create an internal savings Wallet
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, category]
+              properties:
+                name: { type: string, example: Emergency Fund }
+                category: { type: string, enum: [SAVINGS, EMERGENCY, RENT, BILLS, EDUCATION, TRAVEL, INVESTMENT, OTHER] }
+                targetAmount: { type: integer, nullable: true, example: 20000000 }
+                description: { type: string, nullable: true }
+      responses:
+        '201': { description: Wallet created }
+    get:
+      tags: [Wallets]
+      summary: List user Wallets (paginated)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Wallets retrieved }
+  /api/v1/wallets/{id}:
+    get:
+      tags: [Wallets]
+      summary: Get Wallet detail, balance, target progress, and linked split rule
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Wallet retrieved }
+        '404': { description: Wallet not found }
+    patch:
+      tags: [Wallets]
+      summary: Update Wallet metadata or target amount
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Wallet updated }
+        '404': { description: Wallet not found }
+    delete:
+      tags: [Wallets]
+      summary: Soft-delete an empty Wallet
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Wallet deleted }
+        '422': { description: Wallet has non-zero balance or pending activity }
+  /api/v1/wallets/{id}/move-to-salary:
+    post:
+      tags: [Wallets]
+      summary: Move kobo from an internal Wallet back to the user collection account
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount: { type: integer, minimum: 1, example: 500000 }
+      responses:
+        '200': { description: Funds moved from Wallet to collection account }
+        '403': { description: KYC not approved }
+        '404': { description: Wallet not found }
+        '422': { description: Insufficient wallet balance }
+  /api/v1/banks:
+    get:
+      tags: [Beneficiaries]
+      summary: List supported Nigerian banks via payment provider
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Bank list retrieved }
+  /api/v1/beneficiaries/resolve:
+    post:
+      tags: [Beneficiaries]
+      summary: Resolve bank account name via payment provider
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accountNumber, bankCode]
+              properties:
+                accountNumber: { type: string, example: '0001234567' }
+                bankCode: { type: string, example: '058' }
+      responses:
+        '200': { description: Account resolved }
+        '422': { description: Invalid bank account }
+  /api/v1/beneficiaries:
+    post:
+      tags: [Beneficiaries]
+      summary: Create a Beneficiary after provider account lookup
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, category, bankCode, bankName, accountNumber]
+              properties:
+                name: { type: string, example: Mother }
+                category: { type: string, enum: [FAMILY, PERSONAL, RENT, UTILITIES, EDUCATION, BILLS, OTHER] }
+                bankCode: { type: string, example: '058' }
+                bankName: { type: string, example: GTBank }
+                accountNumber: { type: string, example: '0001234567' }
+                narration: { type: string, nullable: true }
+      responses:
+        '201': { description: Beneficiary created (returns masked account number) }
+    get:
+      tags: [Beneficiaries]
+      summary: List user Beneficiaries (masked account numbers)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Beneficiaries retrieved }
+  /api/v1/beneficiaries/{id}:
+    get:
+      tags: [Beneficiaries]
+      summary: Get Beneficiary detail (masked account, linked rule, recent transfers)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Beneficiary retrieved }
+        '404': { description: Beneficiary not found }
+    patch:
+      tags: [Beneficiaries]
+      summary: Update Beneficiary details (re-validates bank details if changed)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Beneficiary updated }
+    delete:
+      tags: [Beneficiaries]
+      summary: Soft-delete Beneficiary while preserving historical records
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Beneficiary deleted }
+  /api/v1/split-rules:
+    post:
+      tags: [SplitRules]
+      summary: Create a draft split rule (one rule per destination)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, destinationType, destinationId, allocationType, value, priority]
+              properties:
+                name: { type: string, example: Tithe 10% }
+                destinationType: { type: string, enum: [WALLET, BENEFICIARY] }
+                destinationId: { type: string }
+                allocationType: { type: string, enum: [FIXED, PERCENTAGE] }
+                value: { type: integer, example: 1000, description: Kobo for FIXED or basis points (1-10000) for PERCENTAGE }
+                priority: { type: integer, minimum: 1, maximum: 10, example: 1 }
+      responses:
+        '201': { description: Draft split rule created (with optional non-blocking warnings) }
+        '409': { description: Destination already has a split rule (returns existingRuleId) }
+    get:
+      tags: [SplitRules]
+      summary: List user split rules ordered by priority
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [DRAFT, ACTIVE, PAUSED] }
+      responses:
+        '200': { description: Split rules retrieved }
+  /api/v1/split-rules/{id}:
+    get:
+      tags: [SplitRules]
+      summary: Get SplitRule details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Split rule retrieved }
+        '404': { description: Split rule not found }
+    patch:
+      tags: [SplitRules]
+      summary: Update SplitRule configuration
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Split rule updated }
+    delete:
+      tags: [SplitRules]
+      summary: Soft-delete SplitRule while preserving execution history
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Split rule deleted }
+  /api/v1/split-rules/{id}/activate:
+    post:
+      tags: [SplitRules]
+      summary: Activate a split rule (requires KYC APPROVED and active percentages <= 10000 bp)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Split rule activated }
+        '403': { description: KYC not approved }
+        '422': { description: Total active percentage exceeds 10000 bp }
+  /api/v1/split-rules/{id}/pause:
+    post:
+      tags: [SplitRules]
+      summary: Pause an active split rule
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Split rule paused }
+  /api/v1/split-rules/{id}/resume:
+    post:
+      tags: [SplitRules]
+      summary: Resume a paused split rule (requires KYC APPROVED)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Split rule resumed }
+  /api/v1/splits:
+    get:
+      tags: [Splits]
+      summary: List user split executions (paginated)
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Split executions retrieved }
+  /api/v1/splits/run-now/preview:
+    get:
+      tags: [Splits]
+      summary: Preview expected allocations for eligible RECEIVED salary payments
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Preview generated }
+        '403': { description: KYC not approved }
+  /api/v1/splits/run-now:
+    post:
+      tags: [Splits]
+      summary: Manually execute active rules on eligible RECEIVED salary payments
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                salaryPaymentId: { type: string }
+      responses:
+        '200': { description: Split execution completed }
+        '400': { description: Missing Idempotency-Key }
+        '409': { description: Idempotency-Key reused with different payload }
+        '422': { description: No eligible salary payments }
+  /api/v1/splits/items/{itemId}/retry:
+    post:
+      tags: [Splits]
+      summary: Retry a terminal FAILED beneficiary payout item (creates next attempt reference)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Retry attempt dispatched }
+        '404': { description: Execution item not found }
+        '409': { description: Transfer is not in terminal FAILED state }
+  /api/v1/splits/{id}:
+    get:
+      tags: [Splits]
+      summary: Get split execution breakdown with items and transfers
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Split execution retrieved }
+        '404': { description: Split execution not found }
+  /api/v1/webhooks/paystack:
+    post:
+      tags: [Webhooks]
+      summary: Receive HMAC-SHA512 signed Paystack charge and transfer webhooks
+      parameters:
+        - name: x-paystack-signature
+          in: header
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Webhook acknowledged (duplicates ignored idempotently) }
+        '401': { description: Invalid signature }
+  /api/v1/transactions:
+    get:
+      tags: [Transactions]
+      summary: List user transactions with filters, search, and pagination
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string, enum: [SALARY_RECEIVED, WALLET_ALLOCATION, BENEFICIARY_TRANSFER, WALLET_TO_SALARY, FEE, REVERSAL] }
+        - name: status
+          in: query
+          schema: { type: string, enum: [PENDING, SUCCESS, FAILED, REVERSED, UNCERTAIN] }
+        - name: walletId
+          in: query
+          schema: { type: string }
+        - name: beneficiaryId
+          in: query
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string }
+        - name: to
+          in: query
+          schema: { type: string }
+        - name: q
+          in: query
+          schema: { type: string }
+      responses:
+        '200': { description: Transactions retrieved }
+  /api/v1/transactions/{id}:
+    get:
+      tags: [Transactions]
+      summary: Get single transaction detail
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Transaction retrieved }
+        '404': { description: Transaction not found }
+  /api/v1/transactions/{id}/receipt:
+    get:
+      tags: [Transactions]
+      summary: Get JSON receipt for a completed transaction
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Receipt generated }
+        '422': { description: Receipt unavailable for non-completed transaction }
+  /api/v1/statements:
+    get:
+      tags: [Transactions]
+      summary: Download reconciled CSV statement for a selected date range
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: string }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string }
+        - name: format
+          in: query
+          schema: { type: string, enum: [csv], default: csv }
+      responses:
+        '200':
+          description: CSV statement file
+          content:
+            text/csv:
+              schema: { type: string }
+  /api/v1/dashboard:
+    get:
+      tags: [Dashboard]
+      summary: Get dashboard balances, period totals, expected payday schedule, and setup prompts
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Dashboard summary retrieved }
+  /api/v1/analytics/cashflow:
+    get:
+      tags: [Dashboard]
+      summary: Get monthly cashflow series
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: months
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 12, default: 6 }
+      responses:
+        '200': { description: Cashflow series retrieved }
+  /api/v1/analytics/allocation:
+    get:
+      tags: [Dashboard]
+      summary: Get allocation breakdown across wallets and beneficiaries
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Allocation breakdown retrieved }
+  /api/v1/notifications:
+    get:
+      tags: [Notifications]
+      summary: List user in-app notifications with unread count
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Notifications retrieved }
+  /api/v1/notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Mark all user notifications as read
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: All notifications marked as read }
+  /api/v1/notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      summary: Mark a single notification as read
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Notification marked as read }
+        '404': { description: Notification not found }

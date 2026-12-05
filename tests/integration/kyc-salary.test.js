@@ -23,23 +23,23 @@ describe('Integration: KYC flow, eligibility gating, and idempotent SalaryAccoun
         },
         customKycAdapters: {
           NG: {
-            name: 'DOJAH',
+            name: 'QOREID',
             async startKyc() {
               return {
-                provider: 'DOJAH',
+                provider: 'QOREID',
                 identityVerified: true,
                 status: KYC_STATUSES.IN_PROGRESS,
-                providerRef: 'dj-int-1',
+                providerRef: 'qid-int-1',
                 verifiedName: { firstName: 'Ngozi', lastName: 'Eze' }
               };
             },
             async submitLiveness() {
               return {
-                provider: 'DOJAH',
+                provider: 'QOREID',
                 livenessVerified: true,
                 status: KYC_STATUSES.APPROVED,
-                livenessScore: 0.97,
-                providerRef: 'dj-int-1'
+                livenessScore: 97,
+                providerRef: 'qid-int-1'
               };
             },
             verifyWebhookSignature: () => true,

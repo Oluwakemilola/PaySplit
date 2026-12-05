@@ -10,6 +10,7 @@ export function createMeRouter({ meController, authenticate }) {
 
   router.get('/', meController.getMe);
   router.patch('/', requireEmailVerified, validate(updateMeSchema), meController.updateMe);
+  router.get('/export', meController.exportData);
   router.get('/notification-preferences', meController.getNotificationPreferences);
   router.patch(
     '/notification-preferences',
