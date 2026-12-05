@@ -1,13 +1,13 @@
 # Phase 0: Feasibility Spike Report
 
 > Status: **Preliminary (Doc-Verified, Pending Live Sandbox Execution)**
-> Secrets have not yet been populated in `.env.development.local`, and the KYC provider name has not yet been specified. Run the scripts in `spikes/` once credentials are in place and update each status below with observed sandbox outputs.
+> All spike scripts are ready in `spikes/`. Populate `.env.development.local` (from `.env.development.example`) and run each script to record live sandbox outputs below before locking Phase 3 and Phase 8 designs.
 
 ---
 
 ## 1. MongoDB Atlas (Multi-Document Transactions)
 
-- **Status:** Pending live run (`spikes/01-mongo-transaction.js`)
+- **Status:** Pending live run (`node spikes/01-mongo-transaction.js`)
 - **What it tests:** Connects via `mongoose` to the Atlas replica set and verifies both `withTransaction` commit (2 documents persisted) and mid-transaction abort/rollback (0 new documents persisted).
 - **Doc link:** https://www.mongodb.com/docs/manual/core/transactions/
 - **Changes forced on `AGENTS.md`:** None expected; Atlas M0 free tier supports replica-set multi-document transactions.
@@ -16,7 +16,7 @@
 
 ## 2. Paystack Test Mode
 
-- **Status:** Doc-verified; pending live run (`spikes/02-paystack.js`, `spikes/02b-paystack-webhook-receiver.js`)
+- **Status:** Doc-verified; pending live run (`node spikes/02-paystack.js`, `node spikes/02b-paystack-webhook-receiver.js`)
 - **Official Doc Links & Endpoints:**
   - Create Customer: `POST /customer` — https://paystack.com/docs/api/customer/
   - Available DVA Providers: `GET /dedicated_account/available_providers` — https://paystack.com/docs/api/dedicated-virtual-account/
@@ -46,18 +46,29 @@
 
 ---
 
-## 3. KYC Provider (`[PENDING PROVIDER NAME]`)
+## 3. Dojah Sandbox (KYC: BVN, NIN, Liveness)
 
-- **Status:** Blocked — waiting for the author to confirm which KYC provider replaces Dojah (`[NAME YOUR PROVIDER]`).
-- **Pending checks once named:**
-  - Official sandbox endpoints for BVN lookup, NIN lookup, and selfie/liveness check.
-  - Whether liveness is a widget/SDK flow returning a webhook/job ID or a server-side API taking an image.
-  - Sandbox test BVN/NIN values and status mapping into PaySplit's canonical KYC statuses.
+- **Status:** Doc-verified; pending live run (`node spikes/03-dojah.js`)
+- **Base URLs & Auth Headers:**
+  - Sandbox Base URL: `https://sandbox.dojah.io` (Production: `https://api.dojah.io`)
+  - Headers: `AppId: <DOJAH_APP_ID>` and `Authorization: <DOJAH_SECRET_KEY>` (**raw key, no `Bearer` prefix**)
+- **Official Sandbox Test Data:**
+  - Demo BVN: `22222222222`
+  - Demo NIN: `70123456789`
+- **Endpoints & Doc Links:**
+  - BVN Lookup: `GET /api/v1/kyc/bvn?bvn=22222222222` — https://docs.dojah.io/docs/bvn-lookup
+  - NIN Lookup: `GET /api/v1/kyc/nin?nin=70123456789` — https://docs.dojah.io/docs/nin-lookup
+  - Standalone Liveness Check (REST API taking base64 image): `POST /api/v1/ml/liveness` (`{ image: "data:image/jpeg;base64,..." }`) — https://docs.dojah.io/docs/liveness-check
+  - BVN + Selfie Biometric Match (REST API taking base64 image): `POST /api/v1/kyc/bvn/verify` (`{ bvn, selfie_image, threshold }`) — https://docs.dojah.io/docs/bvn-selfie-verification
+  - Widget / Webhook Flow: `POST /api/v1/webhook/subscribe` (`service: "kyc_widget"`), webhook signed via `x-dojah-signature` (HMAC-SHA256) — https://docs.dojah.io/docs/webhooks
+- **Key Doc Findings (`AGENTS.md` §16.1 confirmation):**
+  - Dojah supports **both** a direct REST API taking a base64 selfie image (`POST /api/v1/ml/liveness` and `POST /api/v1/kyc/bvn/verify`) **and** the EasyOnboard widget + webhook flow (`x-dojah-signature`).
+  - **Pending live test:** Verify in `sandbox.dojah.io` whether `POST /api/v1/ml/liveness` and `POST /api/v1/kyc/bvn/verify` return mock responses in sandbox mode or require `api.dojah.io` (live wallet) with a real selfie/BVN, and record the exact JSON response shapes once executed.
 
 ---
 
 ## 4. Mailtrap Email Sandbox
 
-- **Status:** Doc-verified; pending live run (`spikes/04-mailtrap.js`)
+- **Status:** Doc-verified; pending live run (`node spikes/04-mailtrap.js`)
 - **Official Doc Link:** https://mailtrap.io/sending/domains (Email Sandbox SMTP: `sandbox.smtp.mailtrap.io`, port `2525`)
 - **Changes forced on `AGENTS.md`:** None.
