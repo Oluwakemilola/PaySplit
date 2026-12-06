@@ -313,4 +313,38 @@ describe('Phase 3: KYC, QoreID/Paystack adapters, eligibility, and SalaryAccount
     assert.equal(first.account.accountNumber, second.account.accountNumber);
     assert.equal(provisionCalls, 1);
   });
+
+  it('logs redacted HTTP status and error code without secrets or full ID numbers on failed QoreID calls', async () => {
+    const env = buildTestEnv();
+    const warnCalls = [];
+    const mockLogger = {
+      warn(meta, msg) {
+        warnCalls.push({ meta, msg });
+      }
+    };
+    const mockFetch = async (url) => {
+      if (url.endsWith('/token')) {
+        return new Response(JSON.stringify({ accessToken: 'tok_secret', expiresIn: 3600 }), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({ statusCode: 403, code: 'PRODUCT_NOT_SUBSCRIBED', message: 'Forbidden product' }),
+        { status: 403 }
+      );
+    };
+
+    const qoreid = createQoreidAdapter(env, mockFetch, { logger: mockLogger });
+    const res = await qoreid.startKyc({
+      idType: KYC_ID_TYPES.BVN,
+      idNumber: '95888168924',
+      user: { firstName: 'Bunch', lastName: 'Dillon' }
+    });
+
+    assert.equal(res.identityVerified, false);
+    assert.equal(warnCalls.length, 1);
+    assert.equal(warnCalls[0].meta.httpStatus, 403);
+    assert.equal(warnCalls[0].meta.errorCode, 'PRODUCT_NOT_SUBSCRIBED');
+    assert.equal(warnCalls[0].meta.path, '/v1/ng/identities/bvn-basic/*******8924');
+    assert.equal(JSON.stringify(warnCalls).includes('95888168924'), false);
+    assert.equal(JSON.stringify(warnCalls).includes('tok_secret'), false);
+  });
 });

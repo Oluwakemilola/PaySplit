@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import { KYC_ID_TYPES, KYC_STATUSES } from '../../config/constants.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { constantTimeEqual } from '../../utils/crypto.js';
+import { constantTimeEqual, maskLast4 } from '../../utils/crypto.js';
+import { logger as defaultLogger } from '../../utils/logger.js';
 
 export function mapQoreidStatus(rawStatus) {
   const normalized = String(rawStatus || '').trim().toLowerCase();
@@ -32,10 +33,25 @@ function stripDataUrlPrefix(image) {
  * Outputs: Normalized KYC identity, face-verification liveness, and webhook verification results.
  * Dependencies: config/constants.js, utils/ApiError.js, utils/crypto.js, node:crypto.
  */
-export function createQoreidAdapter(env, fetchFn = fetch) {
+export function createQoreidAdapter(env, fetchFn = fetch, { logger = defaultLogger } = {}) {
   const baseUrl = env.QOREID_BASE_URL.replace(/\/$/, '');
   let cachedToken = null;
   let tokenExpiresAt = 0;
+
+  function logProviderFailure({ operation, path, status, payload, rawStatus = null }) {
+    logger.warn(
+      {
+        provider: 'QOREID',
+        operation,
+        path,
+        httpStatus: status,
+        errorCode: payload?.code || payload?.error || payload?.statusCode || null,
+        providerStatus: rawStatus || null,
+        message: payload?.message || null
+      },
+      'QoreID verification call failed'
+    );
+  }
 
   async function fetchAccessToken(forceRefresh = false) {
     if (!forceRefresh && cachedToken && Date.now() < tokenExpiresAt) {
@@ -61,6 +77,12 @@ export function createQoreidAdapter(env, fetchFn = fetch) {
 
     const payload = await res.json().catch(() => ({}));
     if (!res.ok || !payload?.accessToken) {
+      logProviderFailure({
+        operation: 'token',
+        path: '/token',
+        status: res.status,
+        payload
+      });
       throw ApiError.badGateway(
         payload?.message || 'QoreID authentication failed',
         'KYC_PROVIDER_ERROR'
@@ -108,10 +130,10 @@ export function createQoreidAdapter(env, fetchFn = fetch) {
     name: 'QOREID',
 
     async startKyc({ idType, idNumber, user }) {
-      const endpoint =
-        idType === KYC_ID_TYPES.BVN
-          ? `/v1/ng/identities/bvn-basic/${encodeURIComponent(idNumber)}`
-          : `/v1/ng/identities/nin/${encodeURIComponent(idNumber)}`;
+      const prefix =
+        idType === KYC_ID_TYPES.BVN ? '/v1/ng/identities/bvn-basic' : '/v1/ng/identities/nin';
+      const endpoint = `${prefix}/${encodeURIComponent(idNumber)}`;
+      const maskedPath = `${prefix}/${maskLast4(idNumber)}`;
 
       const { status, ok, payload } = await request('POST', endpoint, {
         firstname: user?.firstName || '',
@@ -119,6 +141,7 @@ export function createQoreidAdapter(env, fetchFn = fetch) {
       });
 
       if (status >= 500) {
+        logProviderFailure({ operation: 'startKyc', path: maskedPath, status, payload });
         throw ApiError.badGateway('KYC provider returned a server error', 'KYC_PROVIDER_ERROR');
       }
 
@@ -131,6 +154,7 @@ export function createQoreidAdapter(env, fetchFn = fetch) {
       const identityVerified = Boolean(ok && mapped === KYC_STATUSES.APPROVED);
 
       if (!identityVerified) {
+        logProviderFailure({ operation: 'startKyc', path: maskedPath, status, payload, rawStatus });
         return {
           provider: 'QOREID',
           identityVerified: false,
@@ -169,6 +193,7 @@ export function createQoreidAdapter(env, fetchFn = fetch) {
 
       const { status, ok, payload } = await request('POST', endpoint, body);
       if (status >= 500) {
+        logProviderFailure({ operation: 'submitLiveness', path: endpoint, status, payload });
         throw ApiError.badGateway('KYC biometric verification failed upstream', 'KYC_PROVIDER_ERROR');
       }
 
@@ -181,6 +206,10 @@ export function createQoreidAdapter(env, fetchFn = fetch) {
       const livenessVerified = Boolean(ok && mapped === KYC_STATUSES.APPROVED);
       const livenessScore =
         typeof verification.confidenceScore === 'number' ? verification.confidenceScore : null;
+
+      if (!livenessVerified) {
+        logProviderFailure({ operation: 'submitLiveness', path: endpoint, status, payload, rawStatus });
+      }
 
       return {
         provider: 'QOREID',
