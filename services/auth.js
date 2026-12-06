@@ -359,7 +359,7 @@ export function createAuthService({
       const claimed = await SessionModel.findOneAndUpdate(
         { _id: existingSession._id, revokedAt: null },
         { $set: { revokedAt: new Date() } },
-        { new: true }
+        { returnDocument: 'after' }
       );
 
       if (!claimed) {

@@ -197,7 +197,7 @@ export function createBeneficiaryService({
       const updated = await BeneficiaryModel.findOneAndUpdate(
         { _id: beneficiaryId, userId, deletedAt: null },
         { $set: patch },
-        { new: true, runValidators: true }
+        { returnDocument: 'after', runValidators: true }
       ).lean();
 
       await auditService.record({

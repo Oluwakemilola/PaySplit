@@ -122,7 +122,7 @@ export function createKycService({
             verifiedAt: null
           }
         },
-        { upsert: true, new: true, runValidators: true }
+        { upsert: true, returnDocument: 'after', runValidators: true }
       );
 
       user.kycStatus = overallStatus;
@@ -314,7 +314,7 @@ export function createKycService({
       const user = await UserModel.findByIdAndUpdate(
         record.userId,
         { $set: { kycStatus: nextStatus } },
-        { new: true }
+        { returnDocument: 'after' }
       );
 
       if (user) {

@@ -321,7 +321,7 @@ export function createTransferService({
         status: { $in: [TRANSFER_STATUSES.PENDING, TRANSFER_STATUSES.UNCERTAIN] }
       },
       { $set: { status: TRANSFER_STATUSES.PROCESSING } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!claimed) {
       return TransferModel.findById(existing._id).lean();

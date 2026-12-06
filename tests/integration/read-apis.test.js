@@ -94,7 +94,7 @@ describe('Integration: Read APIs (transactions, receipts, CSV statement, dashboa
     const user = await User.findOneAndUpdate(
       { email: 'seyi@example.com' },
       { $set: { kycStatus: KYC_STATUSES.APPROVED, country: 'NG', phone: '+2348011112222', expectedPayday: 25 } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     await SalaryAccount.create({
       userId: user._id,

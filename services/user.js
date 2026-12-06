@@ -113,7 +113,7 @@ export function createUserService({
       const user = await UserModel.findByIdAndUpdate(
         userId,
         { $set: patch },
-        { new: true, runValidators: true }
+        { returnDocument: 'after', runValidators: true }
       ).lean();
 
       if (!user) {
@@ -152,7 +152,7 @@ export function createUserService({
       const user = await UserModel.findByIdAndUpdate(
         userId,
         { $set: patch },
-        { new: true, runValidators: true }
+        { returnDocument: 'after', runValidators: true }
       )
         .select('role notificationPreferences')
         .lean();

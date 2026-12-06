@@ -137,7 +137,7 @@ describe('Integration: Concurrent webhooks, Run Now, timeout/verify, reversal, a
     const user = await User.findOneAndUpdate(
       { email },
       { $set: { kycStatus: KYC_STATUSES.APPROVED, country: 'NG', phone: '+2348012345678' } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     await SalaryAccount.create({
       userId: user._id,

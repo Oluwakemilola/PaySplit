@@ -91,7 +91,7 @@ export function createExecutionService({
     const claimedPayment = await SalaryPaymentModel.findOneAndUpdate(
       { _id: salaryPaymentId, status: SALARY_PAYMENT_STATUSES.RECEIVED },
       { $set: { status: SALARY_PAYMENT_STATUSES.PROCESSING, blockedReason: null } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!claimedPayment) {

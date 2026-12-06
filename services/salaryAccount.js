@@ -85,7 +85,7 @@ export function createSalaryAccountService({
               nextStep: 'Retry provisioning via POST /api/v1/salary-account'
             }
           },
-          { upsert: true, new: true }
+          { upsert: true, returnDocument: 'after' }
         );
         await auditService.record({
           actorId: user._id,
@@ -118,7 +118,7 @@ export function createSalaryAccountService({
               nextStep: dva.nextStep || null
             }
           },
-          { upsert: true, new: true, runValidators: true }
+          { upsert: true, returnDocument: 'after', runValidators: true }
         );
 
         await auditService.record({

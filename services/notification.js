@@ -118,7 +118,7 @@ export function createNotificationService({
       const updated = await NotificationModel.findOneAndUpdate(
         { _id: notificationId, userId },
         { $set: { readAt: new Date() } },
-        { new: true }
+        { returnDocument: 'after' }
       ).lean();
 
       if (!updated) {

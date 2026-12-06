@@ -31,7 +31,7 @@ export function createLedgerService({
       return await LedgerAccountModel.findOneAndUpdate(
         { type, ownerId, walletId, currency },
         { $setOnInsert: { type, ownerId, walletId, currency } },
-        { upsert: true, new: true, session }
+        { upsert: true, returnDocument: 'after', session }
       );
     } catch (err) {
       if (err?.code === 11000) {

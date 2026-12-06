@@ -8,7 +8,7 @@ export async function connectDatabase(mongoUri) {
   // Reject silent query coercion so invalid filter types fail explicitly instead of scanning wrong records.
   mongoose.set('strictQuery', true);
   await mongoose.connect(mongoUri, {
-    serverSelectionTimeoutMS: 10000
+    serverSelectionTimeoutMS: 30000
   });
   return mongoose.connection;
 }

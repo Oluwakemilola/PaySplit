@@ -170,7 +170,7 @@ export function createWalletService({
       const wallet = await WalletModel.findOneAndUpdate(
         { _id: walletId, userId, deletedAt: null },
         { $set: patch },
-        { new: true, runValidators: true }
+        { returnDocument: 'after', runValidators: true }
       ).lean();
 
       if (!wallet) {

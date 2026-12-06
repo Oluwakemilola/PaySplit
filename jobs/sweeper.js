@@ -60,7 +60,7 @@ export function createSweeperJob({
     const acquired = await JobLockModel.findOneAndUpdate(
       { name: LOCK_NAME, lockedUntil: { $lte: now } },
       { $set: { ownerId, acquiredAt: now, lockedUntil } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (acquired) {
       return true;
@@ -105,7 +105,7 @@ export function createSweeperJob({
             detectedAt: new Date()
           }
         },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after' }
       );
     } catch (err) {
       if (err?.code !== 11000) {

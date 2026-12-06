@@ -464,7 +464,7 @@ export function createAdminService({
       const admin = await UserModel.findOneAndUpdate(
         { _id: adminId, role: ROLES.ADMIN },
         { $set: patch },
-        { new: true, runValidators: true }
+        { returnDocument: 'after', runValidators: true }
       ).lean();
 
       if (!admin) {
