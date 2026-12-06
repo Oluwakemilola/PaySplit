@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it } from 'node:test';
-import { validateEnv } from '../../config/env.js';
+import dotenv from 'dotenv';
+import { ENV_KEYS, validateEnv } from '../../config/env.js';
 import { assertTestDatabaseUri } from '../helpers/db.js';
 import { buildTestEnv } from '../helpers/testApp.js';
 
@@ -41,5 +44,16 @@ describe('config/env & test db guard', () => {
       /must end with "_test"/
     );
     assert.throws(() => assertTestDatabaseUri(''), /required/);
+  });
+
+  it('keeps .env.development.example variable names aligned with config/env.js', () => {
+    const examplePath = path.resolve(process.cwd(), '.env.development.example');
+    const parsedExample = dotenv.parse(fs.readFileSync(examplePath, 'utf8'));
+    const exampleKeys = Object.keys(parsedExample).sort();
+    const schemaKeys = [...ENV_KEYS].sort();
+
+    assert.deepEqual(exampleKeys, schemaKeys);
+    const validated = validateEnv(parsedExample);
+    assert.equal(validated.QOREID_SECRET, parsedExample.QOREID_SECRET);
   });
 });

@@ -63,13 +63,18 @@ describe('Foundation HTTP app & middlewares', () => {
     assert.equal(body.error.code, 'ROUTE_NOT_FOUND');
   });
 
-  it('blocks disallowed CORS origins with 403', async () => {
-    const res = await fetch(`${serverCtx.baseUrl}/health`, {
+  it('blocks disallowed CORS origins with 403 and allows same-origin Swagger UI requests', async () => {
+    const blockedRes = await fetch(`${serverCtx.baseUrl}/health`, {
       headers: { Origin: 'https://evil.example.com' }
     });
-    assert.equal(res.status, 403);
-    const body = await res.json();
+    assert.equal(blockedRes.status, 403);
+    const body = await blockedRes.json();
     assert.equal(body.error.code, 'CORS_FORBIDDEN');
+
+    const sameOriginRes = await fetch(`${serverCtx.baseUrl}/health`, {
+      headers: { Origin: serverCtx.baseUrl }
+    });
+    assert.equal(sameOriginRes.status, 200);
   });
 
   it('validate middleware rejects unknown keys cleanly', () => {

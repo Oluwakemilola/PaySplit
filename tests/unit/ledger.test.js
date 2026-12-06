@@ -233,4 +233,139 @@ describe('Phase 5: Double-entry ledger service', () => {
     await assert.rejects(() => LedgerEntry.updateOne({}, { $set: { amount: 1 } }), /immutable/);
     await assert.rejects(() => LedgerEntry.deleteOne({}), /immutable/);
   });
+
+  it('never executes concurrent MongoDB commands on the same ClientSession (prevents code 117)', async () => {
+    const base = makeLedgerStore();
+    let inFlight = 0;
+
+    async function guardSession(session, fn) {
+      if (!session) return fn();
+      inFlight += 1;
+      if (inFlight > 1) {
+        inFlight -= 1;
+        const err = new Error('ConflictingOperationInProgress');
+        err.code = 117;
+        throw err;
+      }
+      try {
+        await new Promise((r) => setTimeout(r, 2));
+        return await fn();
+      } finally {
+        inFlight -= 1;
+      }
+    }
+
+    const strictModels = {
+      LedgerAccountModel: {
+        findOneAndUpdate(filter, update, options = {}) {
+          return guardSession(options.session, () =>
+            base.LedgerAccountModel.findOneAndUpdate(filter, update, options)
+          );
+        },
+        findOne(filter) {
+          let activeSession = null;
+          const query = {
+            lean() {
+              return query;
+            },
+            session(s) {
+              activeSession = s;
+              return query;
+            },
+            then: (resolve, reject) =>
+              guardSession(activeSession, () => base.LedgerAccountModel.findOne(filter).lean()).then(
+                resolve,
+                reject
+              )
+          };
+          return query;
+        },
+        find(filter) {
+          let activeSession = null;
+          const query = {
+            lean() {
+              return query;
+            },
+            session(s) {
+              activeSession = s;
+              return query;
+            },
+            then: (resolve, reject) =>
+              guardSession(activeSession, () => base.LedgerAccountModel.find(filter).lean()).then(
+                resolve,
+                reject
+              )
+          };
+          return query;
+        }
+      },
+      JournalModel: {
+        findOne(filter) {
+          let activeSession = null;
+          return {
+            session(s) {
+              activeSession = s;
+              return this;
+            },
+            then: (resolve, reject) =>
+              guardSession(activeSession, () => base.JournalModel.findOne(filter)).then(resolve, reject)
+          };
+        },
+        create(docs, options = {}) {
+          return guardSession(options.session, () => base.JournalModel.create(docs, options));
+        }
+      },
+      LedgerEntryModel: {
+        create(docs, options = {}) {
+          return guardSession(options.session, () => base.LedgerEntryModel.create(docs, options));
+        },
+        aggregate(pipeline) {
+          let activeSession = null;
+          return {
+            session(s) {
+              activeSession = s;
+              return this;
+            },
+            then: (resolve, reject) =>
+              guardSession(activeSession, () => base.LedgerEntryModel.aggregate(pipeline)).then(
+                resolve,
+                reject
+              )
+          };
+        }
+      }
+    };
+
+    const ledger = createLedgerService(strictModels);
+    const mockSession = { id: 'tx-session-1' };
+
+    await ledger.postPayIn({ userId: 'u1', salaryPaymentId: 'p1', amount: 100_000 }, mockSession);
+    await ledger.postWalletAllocation(
+      { userId: 'u1', walletId: 'w1', salaryPaymentId: 'p1', executionId: 'e1', executionItemId: 'i1', amount: 30_000 },
+      mockSession
+    );
+    await ledger.postPayoutHold(
+      { userId: 'u1', beneficiaryId: 'b1', salaryPaymentId: 'p1', executionId: 'e1', executionItemId: 'i2', transferId: 't1', amount: 20_000 },
+      mockSession
+    );
+    await ledger.postPayoutSettle(
+      { userId: 'u1', beneficiaryId: 'b1', salaryPaymentId: 'p1', executionId: 'e1', executionItemId: 'i2', transferId: 't1', amount: 20_000 },
+      mockSession
+    );
+    await ledger.postPayoutReversal(
+      { userId: 'u1', beneficiaryId: 'b1', salaryPaymentId: 'p1', executionId: 'e1', executionItemId: 'i3', transferId: 't2', amount: 5_000 },
+      mockSession
+    );
+    await ledger.postWalletToSalary(
+      { userId: 'u1', walletId: 'w1', amount: 10_000, reference: 'w2s:strict' },
+      mockSession
+    );
+
+    const balances = await ledger.getUserAccountBalances('u1', mockSession);
+    assert.equal(balances.totalWalletBalance, 20_000);
+    const summary = await ledger.getWalletSummary('u1', 'w1', mockSession);
+    assert.equal(summary.availableBalance, 20_000);
+    const trial = await ledger.getGlobalTrialBalance(mockSession);
+    assert.equal(trial.balanced, true);
+  });
 });

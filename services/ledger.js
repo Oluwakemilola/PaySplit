@@ -15,6 +15,18 @@ function withSession(query, session) {
   return session ? query.session(session) : query;
 }
 
+async function runSessionAware(tasks, session) {
+  if (!session) {
+    return Promise.all(tasks.map((task) => task()));
+  }
+  // MongoDB transactions cannot multiplex concurrent commands on a single ClientSession.
+  const results = [];
+  for (const task of tasks) {
+    results.push(await task());
+  }
+  return results;
+}
+
 /**
  * Responsibility: Post balanced, idempotent double-entry journals and derive authoritative account balances.
  * Inputs: Journal references, account descriptors, entry legs, and optional Mongoose ClientSession.
@@ -185,10 +197,13 @@ export function createLedgerService({
       { userId, salaryPaymentId, amount, reference = `payin:${salaryPaymentId}`, description = 'Salary payment received', meta = {} },
       session = null
     ) {
-      const [clearingAcc, collectionAcc] = await Promise.all([
-        ensureAccount({ type: LEDGER_ACCOUNT_TYPES.SYSTEM_PROVIDER_CLEARING }, session),
-        ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_COLLECTION, ownerId: userId }, session)
-      ]);
+      const [clearingAcc, collectionAcc] = await runSessionAware(
+        [
+          () => ensureAccount({ type: LEDGER_ACCOUNT_TYPES.SYSTEM_PROVIDER_CLEARING }, session),
+          () => ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_COLLECTION, ownerId: userId }, session)
+        ],
+        session
+      );
 
       return postJournal(
         {
@@ -223,10 +238,13 @@ export function createLedgerService({
       },
       session = null
     ) {
-      const [collectionAcc, walletAcc] = await Promise.all([
-        ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_COLLECTION, ownerId: userId }, session),
-        ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_WALLET, ownerId: userId, walletId }, session)
-      ]);
+      const [collectionAcc, walletAcc] = await runSessionAware(
+        [
+          () => ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_COLLECTION, ownerId: userId }, session),
+          () => ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_WALLET, ownerId: userId, walletId }, session)
+        ],
+        session
+      );
 
       return postJournal(
         {
@@ -265,10 +283,13 @@ export function createLedgerService({
       },
       session = null
     ) {
-      const [collectionAcc, inFlightAcc] = await Promise.all([
-        ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_COLLECTION, ownerId: userId }, session),
-        ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_IN_FLIGHT, ownerId: userId }, session)
-      ]);
+      const [collectionAcc, inFlightAcc] = await runSessionAware(
+        [
+          () => ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_COLLECTION, ownerId: userId }, session),
+          () => ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_IN_FLIGHT, ownerId: userId }, session)
+        ],
+        session
+      );
 
       return postJournal(
         {
@@ -308,10 +329,13 @@ export function createLedgerService({
       },
       session = null
     ) {
-      const [inFlightAcc, payoutClearingAcc] = await Promise.all([
-        ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_IN_FLIGHT, ownerId: userId }, session),
-        ensureAccount({ type: LEDGER_ACCOUNT_TYPES.SYSTEM_PAYOUT_CLEARING }, session)
-      ]);
+      const [inFlightAcc, payoutClearingAcc] = await runSessionAware(
+        [
+          () => ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_IN_FLIGHT, ownerId: userId }, session),
+          () => ensureAccount({ type: LEDGER_ACCOUNT_TYPES.SYSTEM_PAYOUT_CLEARING }, session)
+        ],
+        session
+      );
 
       return postJournal(
         {
@@ -351,10 +375,13 @@ export function createLedgerService({
       },
       session = null
     ) {
-      const [inFlightAcc, collectionAcc] = await Promise.all([
-        ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_IN_FLIGHT, ownerId: userId }, session),
-        ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_COLLECTION, ownerId: userId }, session)
-      ]);
+      const [inFlightAcc, collectionAcc] = await runSessionAware(
+        [
+          () => ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_IN_FLIGHT, ownerId: userId }, session),
+          () => ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_COLLECTION, ownerId: userId }, session)
+        ],
+        session
+      );
 
       return postJournal(
         {
@@ -383,10 +410,13 @@ export function createLedgerService({
       { userId, walletId, amount, reference, description = 'Move from wallet to salary account', meta = {} },
       session = null
     ) {
-      const [walletAcc, collectionAcc] = await Promise.all([
-        ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_WALLET, ownerId: userId, walletId }, session),
-        ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_COLLECTION, ownerId: userId }, session)
-      ]);
+      const [walletAcc, collectionAcc] = await runSessionAware(
+        [
+          () => ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_WALLET, ownerId: userId, walletId }, session),
+          () => ensureAccount({ type: LEDGER_ACCOUNT_TYPES.USER_COLLECTION, ownerId: userId }, session)
+        ],
+        session
+      );
 
       return postJournal(
         {
@@ -435,35 +465,44 @@ export function createLedgerService({
     },
 
     async getUserAccountBalances(userId, session = null) {
-      const [collectionAcc, inFlightAcc, walletAccs] = await Promise.all([
-        withSession(
-          LedgerAccountModel.findOne({
-            type: LEDGER_ACCOUNT_TYPES.USER_COLLECTION,
-            ownerId: userId
-          }).lean(),
-          session
-        ),
-        withSession(
-          LedgerAccountModel.findOne({
-            type: LEDGER_ACCOUNT_TYPES.USER_IN_FLIGHT,
-            ownerId: userId
-          }).lean(),
-          session
-        ),
-        withSession(
-          LedgerAccountModel.find({
-            type: LEDGER_ACCOUNT_TYPES.USER_WALLET,
-            ownerId: userId
-          }).lean(),
-          session
-        )
-      ]);
+      const [collectionAcc, inFlightAcc, walletAccs] = await runSessionAware(
+        [
+          () =>
+            withSession(
+              LedgerAccountModel.findOne({
+                type: LEDGER_ACCOUNT_TYPES.USER_COLLECTION,
+                ownerId: userId
+              }).lean(),
+              session
+            ),
+          () =>
+            withSession(
+              LedgerAccountModel.findOne({
+                type: LEDGER_ACCOUNT_TYPES.USER_IN_FLIGHT,
+                ownerId: userId
+              }).lean(),
+              session
+            ),
+          () =>
+            withSession(
+              LedgerAccountModel.find({
+                type: LEDGER_ACCOUNT_TYPES.USER_WALLET,
+                ownerId: userId
+              }).lean(),
+              session
+            )
+        ],
+        session
+      );
 
-      const [collectionSummary, inFlightSummary, ...walletSummaries] = await Promise.all([
-        summarizeAccount(collectionAcc?._id, session),
-        summarizeAccount(inFlightAcc?._id, session),
-        ...walletAccs.map((w) => summarizeAccount(w._id, session))
-      ]);
+      const [collectionSummary, inFlightSummary, ...walletSummaries] = await runSessionAware(
+        [
+          () => summarizeAccount(collectionAcc?._id, session),
+          () => summarizeAccount(inFlightAcc?._id, session),
+          ...walletAccs.map((w) => () => summarizeAccount(w._id, session))
+        ],
+        session
+      );
 
       const totalWalletBalance = walletSummaries.reduce((sum, s) => sum + s.balance, 0);
 

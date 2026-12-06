@@ -11,6 +11,8 @@ All automated integration tests must connect to a MongoDB Atlas database whose n
 - Full suite: `npm test`
 - Coverage: `npm run test:coverage`
 
+> **Why integration suites run serially (`--test-concurrency=1`):** Every integration test file connects to the same Atlas `_test` database from `.env.test.local` and calls `clearTestDatabase()` in `beforeEach` / `after` to start from a clean slate. Running test files concurrently causes suites to wipe each other's users, sessions, and ledgers mid-flight (producing spurious `401`s, missing records, and count mismatches). Therefore `test`, `test:integration`, and `test:coverage` in `package.json` pass `--test-concurrency=1`.
+
 ## Phase 0: Running Feasibility Spikes
 
 1. Copy `.env.development.example` to `.env.development.local` and fill in your sandbox credentials.
@@ -57,7 +59,7 @@ All automated integration tests must connect to a MongoDB Atlas database whose n
 
 ## Phase 3: Manual Scenarios (KYC & Dedicated Salary Account)
 
-- **QoreID Sandbox Test Data:** BVN `95888168924` / NIN `63184876213` (`Bunch Dillon`, phone `08000000000`) with `QOREID_BASE_URL=https://api.qoreid.com`.
+- **QoreID Sandbox Test Data:** BVN `95888168924` / NIN `63184876213` (`Bunch Dillon`, phone `08000000000`) configured with `QOREID_CLIENT_ID`, `QOREID_SECRET`, and `QOREID_BASE_URL=https://api.qoreid.com`.
 
 ### 1. Negative: Provision Salary Account Before KYC
 - **Request:** `POST /api/v1/salary-account` as an email-verified user with `kycStatus !== APPROVED`.

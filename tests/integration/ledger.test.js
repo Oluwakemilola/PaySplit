@@ -89,6 +89,9 @@ describe('Integration: Ledger sessions and ledger-derived GET /wallets/:id balan
           },
           session
         );
+        const txBalances = await ledger.getUserAccountBalances(user._id, session);
+        assert.equal(txBalances.collectionBalance, 40_000_000);
+        assert.equal(txBalances.totalWalletBalance, 20_000_000);
       });
     } finally {
       await session.endSession();

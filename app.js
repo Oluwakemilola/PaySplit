@@ -42,15 +42,16 @@ export function createApp(options = {}) {
 
   const allowedOrigins = new Set(env.CLIENT_URLS);
   app.use(
-    cors({
-      origin(origin, callback) {
-        // Non-browser clients (webhooks, server-to-server, curl, tests) omit the Origin header.
-        if (!origin || allowedOrigins.has(origin)) {
-          return callback(null, true);
-        }
-        return callback(new Error('CORS_ORIGIN_DENIED'));
-      },
-      credentials: true
+    cors((req, callback) => {
+      const origin = req.get('origin');
+      const host = req.get('host');
+      const selfOrigin = host ? `${req.protocol}://${host}` : null;
+
+      // Non-browser clients omit Origin, and same-origin Swagger UI (/docs) requests match selfOrigin.
+      if (!origin || origin === selfOrigin || allowedOrigins.has(origin)) {
+        return callback(null, { origin: true, credentials: true });
+      }
+      return callback(new Error('CORS_ORIGIN_DENIED'));
     })
   );
 

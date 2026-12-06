@@ -43,6 +43,8 @@ const envSchema = z.object({
   LIMIT_DAILY_KOBO: z.coerce.number().int().min(0).default(200_000_000)
 });
 
+export const ENV_KEYS = Object.freeze(Object.keys(envSchema.shape));
+
 let cachedEnv = null;
 
 function loadDotenvFile(nodeEnv) {

@@ -50,7 +50,7 @@ cp .env.development.example .env.development.local
 cp .env.development.example .env.test.local
 ```
 
-Populate `.env.development.local` with your development Atlas URI, 32+ character JWT secrets, a base64 32-byte `ENCRYPTION_KEY`, Paystack/Dojah/Mailtrap sandbox credentials, `JOBS_SECRET`, and `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD`.
+Populate `.env.development.local` with your development Atlas URI, 32+ character JWT secrets, a base64 32-byte `ENCRYPTION_KEY`, Paystack (`PAYSTACK_SECRET_KEY`), QoreID (`QOREID_CLIENT_ID`, `QOREID_SECRET`, `QOREID_BASE_URL`), and Mailtrap sandbox credentials, `JOBS_SECRET`, and `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD`.
 
 Set `MONGODB_URI` in `.env.test.local` to a dedicated test database whose name **ends in `_test`** (for example `.../paysplit_test?...`). The test harness in [`tests/helpers/db.js`](tests/helpers/db.js) refuses to connect or wipe data unless the database name ends with `_test`.
 
