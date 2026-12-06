@@ -109,10 +109,10 @@ This repository includes a Render Blueprint in [`render.yaml`](render.yaml):
 2. Set the `sync: false` secrets in the Render dashboard (`MONGODB_URI`, `CLIENT_URLS`, `ENCRYPTION_KEY`, `PAYSTACK_SECRET_KEY`, `QOREID_CLIENT_ID`, `QOREID_SECRET`, `SMTP_USER`, `SMTP_PASS`, `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD`).
 3. Run `npm run seed:admin` once from the Render Shell to seed the admin account.
 4. Register provider webhooks against your live domain:
-   - **Paystack Webhook URL:** `https://<your-render-url>/api/v1/webhooks/paystack`
-   - **QoreID Webhook URL:** `https://<your-render-url>/api/v1/webhooks/kyc/qoreid`
+   - **Paystack Webhook URL:** `https://paysplit-7w9b.onrender.com/api/v1/webhooks/paystack`
+   - **QoreID Webhook URL:** `https://paysplit-7w9b.onrender.com/api/v1/webhooks/kyc/qoreid`
 5. Configure an external cron pinger (such as cron-job.org) every 5 minutes to call:
-   - `POST https://<your-render-url>/api/v1/internal/jobs/sweep`
+   - `POST https://paysplit-7w9b.onrender.com/api/v1/internal/jobs/sweep`
    - Header: `x-jobs-secret: <JOBS_SECRET from Render env>`
 
 ### Post-Deploy Live Smoke Test
@@ -120,7 +120,7 @@ This repository includes a Render Blueprint in [`render.yaml`](render.yaml):
 Run the included live smoke check script against any running or deployed instance:
 
 ```bash
-npm run smoke -- https://<your-render-url>
+npm run smoke -- https://paysplit-7w9b.onrender.com
 ```
 
 Optionally pass `JOBS_SECRET` and `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD` in your environment to also verify authenticated sweep trigger execution and admin stats access.

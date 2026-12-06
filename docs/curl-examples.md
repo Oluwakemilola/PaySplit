@@ -1,9 +1,9 @@
 # PaySplit Curl Examples
 
-Replace `BASE_URL` with `http://localhost:4000` (local) or your live Render URL (`https://<your-service>.onrender.com`). All monetary amounts are integer kobo (`100` kobo = ₦1).
+`BASE_URL` defaults to the live Render deployment; use `http://localhost:4000` when testing locally. All monetary amounts are integer kobo (`100` kobo = ₦1).
 
 ```bash
-export BASE_URL="http://localhost:4000"
+export BASE_URL="https://paysplit-7w9b.onrender.com"
 ```
 
 ## 1. Ops & Swagger

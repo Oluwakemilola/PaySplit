@@ -8,7 +8,7 @@ info:
 servers:
   - url: http://localhost:4000
     description: Local development server
-  - url: https://paysplit-api.onrender.com
+  - url: https://paysplit-7w9b.onrender.com
     description: Render production server
 tags:
   - name: Ops

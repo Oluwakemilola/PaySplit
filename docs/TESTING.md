@@ -177,5 +177,5 @@ All automated integration tests must connect to a MongoDB Atlas database whose n
 - **Verified checks:** Every mounted Express route method + path matches `docs/openapi.yaml` with zero undocumented or stale operations, and all 13 runtime packages in `package.json` (`0` `devDependencies`) are imported in application code.
 
 ### 2. Live Deployment Smoke Check
-- **Command:** `npm run smoke -- https://<your-live-render-url>` (runs [`scripts/smokeTest.js`](../scripts/smokeTest.js))
+- **Command:** `npm run smoke -- https://paysplit-7w9b.onrender.com` (runs [`scripts/smokeTest.js`](../scripts/smokeTest.js))
 - **Verified checks:** `GET /health` (`200`), `GET /ready` (`200`, `database === "connected"`), `GET /docs/` (`200` Swagger UI), unauthenticated `GET /api/v1/me` (`401`), invalid `x-paystack-signature` (`401 INVALID_WEBHOOK_SIGNATURE`), invalid `x-jobs-secret` (`401`), plus optional authenticated `POST /api/v1/internal/jobs/sweep` and admin login/stats/reconciliation checks when `JOBS_SECRET` / `ADMIN_SEED_*` are provided.
