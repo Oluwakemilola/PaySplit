@@ -23,6 +23,7 @@ PaySplit is an automated salary-splitting backend API built with Node.js (ES mod
 - **Phase 0 Spike Findings:** [`docs/SPIKE_REPORT.md`](docs/SPIKE_REPORT.md)
 - **Testing & Manual QA Guide:** [`docs/TESTING.md`](docs/TESTING.md)
 - **Postman Collection & Environment:** [`docs/postman/paysplit.postman_collection.json`](docs/postman/paysplit.postman_collection.json), [`docs/postman/paysplit.postman_environment.json`](docs/postman/paysplit.postman_environment.json)
+Demo Video Link: https://drive.google.com/file/d/1ndz4BD3DhipqvE2AFhWV5Qm_yqPL5i6L/view?usp=sharing
 - **3–5 Minute Demo Walkthrough:** [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md)
 
 ---
@@ -136,6 +137,4 @@ Follow [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) for the guided flow. The Pos
 2. Submit Dojah sandbox KYC (`BVN: 22222222222` or NIN: `70123456789`, plus a base64 selfie) -> `APPROVED`.
 3. Provision a salary account (`POST /api/v1/salary-account`); use the optional DVA mock above if Paystack has not enabled DVA provisioning.
 4. Create internal Wallet(s), resolve & save Beneficiary, create & activate prioritized Split Rules.
-
-Demo Video Link: https://drive.google.com/file/d/1ndz4BD3DhipqvE2AFhWV5Qm_yqPL5i6L/view?usp=sharing
 5. Admin triggers `POST /api/v1/admin/payins` -> complete Paystack test checkout (`authorizationUrl`) -> Paystack delivers signed `charge.success` webhook -> split executes automatically -> inspect JSON receipt, CSV statement, dashboard, and `GET /api/v1/admin/reconciliation`.
