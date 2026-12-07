@@ -11,12 +11,18 @@ All automated integration tests must connect to a MongoDB Atlas database whose n
 - Full suite: `npm test`
 - Coverage: `npm run test:coverage`
 
+### Local KYC approval aid
+
+For local/Postman testing only, run `npm run dev:approve-kyc -- <email>` to mark a user's identity and liveness as verified and their KYC as `APPROVED`. It writes a `DEV_KYC_APPROVED` audit entry and warns that no provider checks were performed. This command refuses to run with `NODE_ENV=production`; use it only against a development or test database.
+
+For the Postman collection, use its signup user `chidi@example.com` (Chidi Okafor), verify the email, and complete the NG profile. The Dojah sandbox BVN is `22222222222`; the NIN is `70123456789`. Use separate newly signed-up users to exercise each ID type.
+
 > **Why integration suites run serially (`--test-concurrency=1`):** Every integration test file connects to the same Atlas `_test` database from `.env.test.local` and calls `clearTestDatabase()` in `beforeEach` / `after` to start from a clean slate. Running test files concurrently causes suites to wipe each other's users, sessions, and ledgers mid-flight (producing spurious `401`s, missing records, and count mismatches). Therefore `test`, `test:integration`, and `test:coverage` in `package.json` pass `--test-concurrency=1`.
 
 ## Phase 0: Running Feasibility Spikes
 
 1. Copy `.env.development.example` to `.env.development.local` and fill in your sandbox credentials.
-2. Run each spike script individually (`01-mongo-transaction.js`, `02-paystack.js`, `02b-paystack-webhook-receiver.js`, `03-qoreid.js`, `04-mailtrap.js`).
+2. Run each spike script individually (`01-mongo-transaction.js`, `02-paystack.js`, `02b-paystack-webhook-receiver.js`, `03-dojah.js`, `04-mailtrap.js`).
 3. Record observed outputs in `docs/SPIKE_REPORT.md`.
 
 ## Phase 1: Manual Scenarios (Ops & Foundation)
@@ -59,19 +65,19 @@ All automated integration tests must connect to a MongoDB Atlas database whose n
 
 ## Phase 3: Manual Scenarios (KYC & Dedicated Salary Account)
 
-- **QoreID Sandbox Test Data:** BVN `95888168924` / NIN `63184876213` (`Bunch Dillon`, phone `08000000000`) configured with `QOREID_CLIENT_ID`, `QOREID_SECRET`, and `QOREID_BASE_URL=https://api.qoreid.com`.
+- **Dojah Sandbox Test Data:** BVN `22222222222` or NIN `70123456789`, using `DOJAH_APP_ID`, `DOJAH_SECRET_KEY`, and `DOJAH_BASE_URL=https://sandbox.dojah.io`. The Postman collection's sample user is Chidi Okafor (`chidi@example.com`); sign up and verify this user before KYC. Use a separate new user to test both ID types because each user has one KYC record.
 
 ### 1. Negative: Provision Salary Account Before KYC
 - **Request:** `POST /api/v1/salary-account` as an email-verified user with `kycStatus !== APPROVED`.
 - **Expected:** `403 Forbidden`, `error.code === "KYC_NOT_APPROVED"`.
 
 ### 2. Submit Identity (BVN or NIN)
-- **Request:** `POST /api/v1/kyc/identity` with `{ "idType": "BVN", "idNumber": "95888168924" }`.
-- **Expected:** `200 OK`, `data.idNumberMasked === "*******8924"`, `data.status === "IN_PROGRESS"`. Verify `KycRecord.idNumberEncrypted` is encrypted in MongoDB and raw BVN is absent from logs and `AuditLog`.
+- **Request:** `POST /api/v1/kyc/identity` with `{ "idType": "BVN", "idNumber": "22222222222" }` (or NIN `70123456789`).
+- **Expected:** `200 OK`, BVN `data.idNumberMasked === "*******2222"`, `data.status === "IN_PROGRESS"`. Verify `KycRecord.idNumberEncrypted` is encrypted in MongoDB and raw ID is absent from logs and `AuditLog`. Provider 4xx/5xx responses return `502 KYC_PROVIDER_ERROR`; only an explicit selfie/liveness mismatch is a failed KYC result.
 
 ### 3. Submit Liveness Selfie
 - **Request:** `POST /api/v1/kyc/liveness` with `{ "image": "data:image/jpeg;base64,..." }`.
-- **Expected:** `200 OK`, `data.status === "APPROVED"`. Check Mailtrap for `KYC_RESULT` email and `GET /api/v1/me` for `eligibility.canTransact === true`.
+- **Expected:** `200 OK`, `data.status === "APPROVED"` after both selfie match and liveness pass. Check Mailtrap for `KYC_RESULT` email and `GET /api/v1/me` for `eligibility.canTransact === true`.
 
 ### 4. Idempotent Collection Account Provisioning
 - **Request:** `POST /api/v1/salary-account` twice consecutively.

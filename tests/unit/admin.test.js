@@ -118,7 +118,7 @@ describe('Phase 8: Admin service, pay-in eligibility, audit logging, and masking
       KycRecordModel: {
         findOne: () => ({
           lean: async () => ({
-            provider: 'QOREID',
+            provider: 'DOJAH',
             idType: 'BVN',
             idNumberMasked: '*******2222',
             idNumberEncrypted: 'RAW_CIPHER',

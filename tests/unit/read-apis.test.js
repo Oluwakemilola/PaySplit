@@ -300,7 +300,7 @@ describe('Phase 7: Transactions, JSON receipts, CSV statement reconciliation, da
         findOne: () => ({
           lean: async () => ({
             country: 'NG',
-            provider: 'QOREID',
+            provider: 'DOJAH',
             idType: 'BVN',
             idNumberMasked: '*******2222',
             idNumberEncrypted: 'SECRET_CIPHER',

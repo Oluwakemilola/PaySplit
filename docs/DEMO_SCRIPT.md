@@ -20,9 +20,9 @@ This script doubles as an end-to-end manual walkthrough of PaySplit using Swagge
 - `POST /api/v1/auth/verify-email` -> `200 OK`, then `POST /api/v1/auth/login` -> copy `accessToken`.
 - `PATCH /api/v1/me` with `country: "NG"`, Nigerian phone, employer, `monthlySalary: 60000000` (₦600,000), `expectedPayday: 25` -> `GET /api/v1/me` shows `eligibility.nextStep === "COMPLETE_KYC"`.
 - Show defense-in-depth KYC gate: `POST /api/v1/salary-account` before KYC returns `403 KYC_NOT_APPROVED`.
-- Complete KYC with QoreID sandbox:
-  - `POST /api/v1/kyc/identity` (`idType: "BVN"`, `idNumber: "95888168924"`, user `Bunch Dillon`) -> response shows only `idNumberMasked: "*******8924"`.
-  - `POST /api/v1/kyc/liveness` (`base64` selfie) -> `status: "APPROVED"`, Mailtrap receives `KYC_RESULT`.
+- Complete KYC with Dojah sandbox:
+  - `POST /api/v1/kyc/identity` (`idType: "BVN"`, `idNumber: "22222222222"`) -> response shows only `idNumberMasked: "*******2222"`.
+  - `POST /api/v1/kyc/liveness` (`image` containing a base64 selfie) -> `status: "APPROVED"`, Mailtrap receives `KYC_RESULT`.
 - `POST /api/v1/salary-account` twice -> first returns `201 Created` (Paystack `test-bank` DVA), second returns `200 OK` with identical account details (idempotent).
 
 ### 3. Destinations & Prioritized Split Rules (45s)

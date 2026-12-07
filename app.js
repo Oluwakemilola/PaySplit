@@ -55,7 +55,7 @@ export function createApp(options = {}) {
     })
   );
 
-  // Paystack and QoreID sign raw request bytes, so preserve buf on req.rawBody before JSON parsing.
+  // Paystack signs raw request bytes, so preserve buf on req.rawBody before JSON parsing.
   app.use(
     express.json({
       limit: LIMITS.BODY_LIMIT,

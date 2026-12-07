@@ -210,7 +210,6 @@ export function createApiRouter({ env, checkDatabaseReady, limiters, providers =
   router.use(
     '/webhooks',
     createWebhooksRouter({
-      kycController,
       paystackWebhookController,
       paystackSignatureMiddleware,
       limiters

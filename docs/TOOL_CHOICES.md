@@ -23,7 +23,7 @@ PaySplit uses a **closed list of 13 runtime dependencies** (pinned exact version
 ## Native Node.js Built-Ins (Zero Extra Packages)
 
 Instead of adding utility packages (`axios`, `uuid`, `lodash`, `moment`, `jest`, `supertest`), PaySplit relies directly on Node.js 20+ built-ins:
-- **HTTP calls to Paystack & QoreID:** global `fetch` + `AbortController` timeouts
+- **HTTP calls to Paystack & Dojah:** global `fetch` + `AbortController` timeouts
 - **IDs, AES-256-GCM encryption & HMAC verification:** `node:crypto` (`randomUUID`, `createCipheriv`, `timingSafeEqual`)
 - **Automated unit & integration tests:** `node --test`, `node:assert/strict`, `--experimental-test-coverage`, and ephemeral HTTP servers with `fetch`
 - **Calendar & formatting:** `Intl.NumberFormat` (`formatNGN`), pure UTC date math (`utils/dates.js`), and `BigInt` (`utils/money.js`)
@@ -32,6 +32,6 @@ Instead of adding utility packages (`axios`, `uuid`, `lodash`, `moment`, `jest`,
 
 - **MongoDB Atlas (Free M0 Cluster):** Native 3-node replica set supporting multi-document ACID transactions (`session.withTransaction`) needed for atomic journal posting and `SplitExecution` claim/commit boundaries. Separate `_test` database enforced by [`tests/helpers/db.js`](../tests/helpers/db.js).
 - **Paystack Test Mode:** Handles collection accounts (`test-bank` DVA), Nigerian bank list & account resolution, recipient creation, transfers (`POST /transfer`, `GET /transfer/verify/:reference`), and HMAC-SHA512 signed webhooks.
-- **QoreID (`https://api.qoreid.com`):** Nigeria KYC verification (test BVN `95888168924`, NIN `63184876213` for `Bunch Dillon`, biometric face verification `POST /v1/ng/identities/face-verification/{bvn|nin}`, and `x-verifyme-signature` HMAC-SHA512 webhooks keyed with `QOREID_SECRET`).
+- **Dojah (`https://sandbox.dojah.io`):** Nigeria sandbox KYC using documented BVN/NIN lookups, selfie matching, and liveness endpoints; test BVN `22222222222` and NIN `70123456789`. Requests use raw `Authorization` plus `AppId` headers. QoreID's BVN-consent and vNIN offerings require an SDK/consent flow, with undocumented result retrieval for the desired direct REST flow.
 - **Mailtrap Email Sandbox (`sandbox.smtp.mailtrap.io:2525`):** Safe SMTP inbox capturing OTPs, receipts, security alerts, and reminders without real domain/DNS verification.
 - **Render Free Web Service + External Cron Pinger:** Web service deploys via [`render.yaml`](../render.yaml); because free instances sleep when idle, [`jobs/sweeper.js`](../jobs/sweeper.js) exposes `POST /api/v1/internal/jobs/sweep` secured by `x-jobs-secret`.

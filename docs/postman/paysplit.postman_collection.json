@@ -247,7 +247,7 @@
       "name": "KYC & Salary Account",
       "item": [
         {
-          "name": "Submit BVN Identity (QoreID Sandbox)",
+          "name": "Submit BVN Identity (Dojah Sandbox)",
           "event": [
             {
               "listen": "test",
@@ -255,7 +255,7 @@
                 "exec": [
                   "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
                   "const json = pm.response.json();",
-                  "pm.expect(json.data.idNumberMasked).to.eql('*******8924');"
+                  "pm.expect(json.data.idNumberMasked).to.eql('*******2222');"
                 ],
                 "type": "text/javascript"
               }
@@ -269,7 +269,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"idType\": \"BVN\",\n  \"idNumber\": \"95888168924\"\n}"
+              "raw": "{\n  \"idType\": \"BVN\",\n  \"idNumber\": \"22222222222\"\n}"
             },
             "url": { "raw": "{{baseUrl}}/api/v1/kyc/identity", "host": ["{{baseUrl}}"], "path": ["api", "v1", "kyc", "identity"] }
           }

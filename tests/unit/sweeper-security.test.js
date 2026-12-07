@@ -224,7 +224,7 @@ describe('Phase 9: Sweeper lock, reconciliation detection, reminders, and securi
   it('verifies security headers, jobs secret guard, log redaction, and sweeper port isolation', async () => {
     const sweeperSource = fs.readFileSync(path.resolve(process.cwd(), 'jobs/sweeper.js'), 'utf8');
     assert.equal(sweeperSource.includes('paystack.adapter'), false);
-    assert.equal(sweeperSource.includes('qoreid.adapter'), false);
+    assert.equal(sweeperSource.includes('dojah.adapter'), false);
 
     // Log redaction covers x-jobs-secret and provider secrets.
     const chunks = [];
@@ -235,18 +235,18 @@ describe('Phase 9: Sweeper lock, reconciliation detection, reminders, and securi
       req: {
         headers: {
           'x-jobs-secret': 'super-secret-job-key',
-          'x-verifyme-signature': 'verifyme-sig-secret',
           authorization: 'Bearer tok'
         }
       },
       PAYSTACK_SECRET_KEY: 'sk_test_12345',
-      QOREID_SECRET: 'qid_secret_12345'
+      DOJAH_APP_ID: 'dojah-app-id',
+      DOJAH_SECRET_KEY: 'dojah_secret_key'
     });
     const out = chunks.join('');
     assert.equal(out.includes('super-secret-job-key'), false);
-    assert.equal(out.includes('verifyme-sig-secret'), false);
     assert.equal(out.includes('sk_test_12345'), false);
-    assert.equal(out.includes('qid_secret_12345'), false);
+    assert.equal(out.includes('dojah-app-id'), false);
+    assert.equal(out.includes('dojah_secret_key'), false);
 
     const serverCtx = await startTestServer();
     try {

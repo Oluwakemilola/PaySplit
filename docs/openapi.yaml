@@ -685,6 +685,8 @@ paths:
           description: Email not verified
         '422':
           description: Profile incomplete or unsupported region
+        '502':
+          description: Dojah provider error
   /api/v1/kyc/identity/confirm:
     post:
       tags: [KYC]
@@ -708,7 +710,7 @@ paths:
   /api/v1/kyc/liveness:
     post:
       tags: [KYC]
-      summary: Submit base64 selfie image for QoreID biometric face verification
+      summary: Submit base64 selfie image for Dojah face-match and liveness verification
       security:
         - bearerAuth: []
       requestBody:
@@ -725,6 +727,8 @@ paths:
           description: Liveness verified and overall KYC status updated
         '422':
           description: Identity verification must be completed first
+        '502':
+          description: Dojah provider error
   /api/v1/kyc/status:
     get:
       tags: [KYC]
@@ -734,22 +738,6 @@ paths:
       responses:
         '200':
           description: KYC status retrieved
-  /api/v1/webhooks/kyc/{provider}:
-    post:
-      tags: [Webhooks]
-      summary: Receive signed KYC provider webhook updates
-      parameters:
-        - name: provider
-          in: path
-          required: true
-          schema:
-            type: string
-            example: qoreid
-      responses:
-        '200':
-          description: Webhook acknowledged
-        '401':
-          description: Invalid webhook signature
   /api/v1/salary-account:
     post:
       tags: [SalaryAccount]

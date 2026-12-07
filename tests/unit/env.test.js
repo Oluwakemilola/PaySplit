@@ -54,6 +54,6 @@ describe('config/env & test db guard', () => {
 
     assert.deepEqual(exampleKeys, schemaKeys);
     const validated = validateEnv(parsedExample);
-    assert.equal(validated.QOREID_SECRET, parsedExample.QOREID_SECRET);
+    assert.equal(validated.DOJAH_SECRET_KEY, parsedExample.DOJAH_SECRET_KEY);
   });
 });

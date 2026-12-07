@@ -60,18 +60,5 @@ export function createKycController({ kycService }) {
         data: record
       });
     },
-
-    async handleWebhook(req, res) {
-      const result = await kycService.handleWebhook({
-        providerName: req.params.provider,
-        rawBody: req.rawBody,
-        headers: req.headers,
-        payload: req.body
-      });
-      return sendSuccess(res, {
-        message: 'Webhook acknowledged',
-        data: result
-      });
-    }
   };
 }

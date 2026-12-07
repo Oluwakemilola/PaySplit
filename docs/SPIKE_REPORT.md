@@ -46,20 +46,21 @@
 
 ---
 
-## 3. QoreID Sandbox (KYC: BVN, NIN, Biometric Face Verification)
+## 3. Dojah Sandbox (KYC: BVN, NIN, Selfie Match & Liveness)
 
-- **Status:** Doc-verified; pending live run (`node spikes/03-qoreid.js`) — switched from Dojah to QoreID-only (see `docs/DECISIONS.md` #36–#37).
+- **Status:** Official-doc verified; live calls require sandbox credentials and are not run by the automated tests.
 - **Base URL & Auth:**
-  - Base URL: `https://api.qoreid.com` (`QOREID_BASE_URL`)
-  - Token Endpoint: `POST /token` with `{ clientId: <QOREID_CLIENT_ID>, secret: <QOREID_SECRET> }` returning Bearer `accessToken` (`Authorization: Bearer <accessToken>`).
-- **Official Sandbox Test Data:**
-  - Demo BVN: `95888168924` (`Bunch Dillon`, phone `08000000000`) or `22222222222` (`Samson Jabo`)
-  - Demo NIN: `63184876213` (`Bunch Dillon`, phone `08000000000`) or `18482561982` (`Guion Audi`)
-- **Endpoints & Doc Links:**
-  - BVN (Basic) Lookup: `POST /v1/ng/identities/bvn-basic/{idNumber}` (`{ firstname, lastname }`) — https://docs.qoreid.com/docs/bvn-basic
-  - NIN (with NIN) Lookup: `POST /v1/ng/identities/nin/{idNumber}` (`{ firstname, lastname }`) — https://docs.qoreid.com/docs/nin-with-nin
-  - Face Verification (BVN / NIN + base64 selfie): `POST /v1/ng/identities/face-verification/bvn` & `POST /v1/ng/identities/face-verification/nin` (`{ idNumber, photoBase64 }`) — https://docs.qoreid.com/reference/photo-matching
-  - Webhooks: QoreID (`docs.qoreid.com`) documents asynchronous result payloads without a separate webhook secret; VerifyMe/QoreID webhook verification uses `x-verifyme-signature` (HMAC-SHA512 keyed with `QOREID_SECRET`).
+  - Sandbox base URL: `https://sandbox.dojah.io` (`DOJAH_BASE_URL`)
+  - Headers: `Authorization: <secret key>` and `AppId: <app ID>`. Do not prefix the secret with `Bearer`.
+  - Docs: [Authentication](https://docs.dojah.io/api-reference/get-started/authentication.md), [Environments](https://docs.dojah.io/api-reference/get-started/environments.md).
+- **Official sandbox test data:** BVN `22222222222`; NIN `70123456789` — [Sandbox & test data](https://docs.dojah.io/api-reference/get-started/sandbox-test-data.md).
+- **Endpoints & request/response fields:**
+  - BVN lookup: `GET /api/v1/kyc/bvn/full?bvn=<11-digit BVN>`; response identity is in `entity` — [Lookup BVN](https://docs.dojah.io/api-reference/individual-verification/nigeria/lookup-bvn.md).
+  - NIN lookup: `GET /api/v1/kyc/nin?nin=<11-digit NIN>`; response identity is in `entity` — [Lookup NIN](https://docs.dojah.io/api-reference/individual-verification/nigeria/lookup-nin.md).
+  - BVN selfie match: `POST /api/v1/kyc/bvn/verify` with `{ bvn, selfie_image }`; NIN uses `POST /api/v1/kyc/nin/verify` with `{ nin, selfie_image }`. `selfie_image` is base64 without a data-URI prefix; optional `threshold` defaults to 90. Response: `entity.selfie_verification.match` and `confidence_value` — [Selfie verification](https://docs.dojah.io/api-reference/individual-verification/nigeria/bvn-nin-selfie.md).
+  - Liveness: `POST /api/v1/ml/liveness` with `{ image }`, base64 without a data-URI prefix. Response: `entity.liveness.liveness_check` and `liveness_probability` — [Liveness Check](https://docs.dojah.io/api-reference/face-auth/liveness-check.md).
+- **Availability note:** The BVN lookup page says Dojah is no longer selling BVN Basic to new direct-API customers; BVN Validate is available via API. The sandbox page still documents the BVN test value and endpoint. Live entitlement may vary.
+- **Flow note:** The application requires both selfie match and liveness to pass. Provider HTTP 4xx/5xx responses are surfaced as `502 KYC_PROVIDER_ERROR`; only explicit negative match/liveness results are treated as failed KYC.
 
 ---
 

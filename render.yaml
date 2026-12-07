@@ -29,12 +29,12 @@ services:
         sync: false
       - key: PAYSTACK_BASE_URL
         value: https://api.paystack.co
-      - key: QOREID_CLIENT_ID
+      - key: DOJAH_APP_ID
         sync: false
-      - key: QOREID_SECRET
+      - key: DOJAH_SECRET_KEY
         sync: false
-      - key: QOREID_BASE_URL
-        value: https://api.qoreid.com
+      - key: DOJAH_BASE_URL
+        value: https://sandbox.dojah.io
       - key: SMTP_HOST
         value: sandbox.smtp.mailtrap.io
       - key: SMTP_PORT

@@ -23,10 +23,10 @@ describe('Integration: KYC flow, eligibility gating, and idempotent SalaryAccoun
         },
         customKycAdapters: {
           NG: {
-            name: 'QOREID',
+            name: 'DOJAH',
             async startKyc() {
               return {
-                provider: 'QOREID',
+                provider: 'DOJAH',
                 identityVerified: true,
                 status: KYC_STATUSES.IN_PROGRESS,
                 providerRef: 'qid-int-1',
@@ -35,7 +35,7 @@ describe('Integration: KYC flow, eligibility gating, and idempotent SalaryAccoun
             },
             async submitLiveness() {
               return {
-                provider: 'QOREID',
+                provider: 'DOJAH',
                 livenessVerified: true,
                 status: KYC_STATUSES.APPROVED,
                 livenessScore: 97,

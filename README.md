@@ -7,7 +7,7 @@ PaySplit is an automated salary-splitting backend API built with Node.js (ES mod
 - **Integer Kobo & `BigInt` Arithmetic:** Every monetary figure across models, pure split engine, double-entry ledger, and JSON responses uses integer kobo (`currency: "NGN"`), computed via [`utils/money.js`](utils/money.js) with deterministic floor rounding and exact conservation (`allocated + remainder === amount`).
 - **Immutable Double-Entry Ledger:** [`services/ledger.js`](services/ledger.js) posts balanced journals (`DEBIT === CREDIT`) across `SYSTEM_PROVIDER_CLEARING`, `SYSTEM_PAYOUT_CLEARING`, `USER_COLLECTION`, `USER_WALLET`, and `USER_IN_FLIGHT` accounts. Balances are derived by aggregation, never stored as mutable floats/counters.
 - **Two-Phase Split Execution & Crash Recovery:** [`services/execution.js`](services/execution.js) claims `SalaryPayment` atomically (`RECEIVED -> PROCESSING`), runs the pure [`services/splitEngine.js`](services/splitEngine.js), commits Transaction A (`SplitExecution`, `ExecutionItem`, wallet allocations, `PAYOUT_HOLD` journals, `Transfer(PENDING)`) before any external HTTP call, and dispatches transfers with deterministic `<executionItemId>-a<attempt>` references and verify-before-send safety.
-- **Port & Adapter Isolation:** Paystack (`providers/payment/paystack.adapter.js`), QoreID (`providers/kyc/qoreid.adapter.js` behind a country router), and Mailtrap SMTP (`providers/email/smtp.adapter.js`) sit behind clean ports (`providers/*`). Core services and the sweeper never import provider adapters directly.
+- **Port & Adapter Isolation:** Paystack (`providers/payment/paystack.adapter.js`), Dojah (`providers/kyc/dojah.adapter.js` behind a country router), and Mailtrap SMTP (`providers/email/smtp.adapter.js`) sit behind clean ports (`providers/*`). Core services and the sweeper never import provider adapters directly.
 - **Security & Observability:** Fail-fast Zod env config (`config/env.js`), Helmet, strict CORS allowlist, `req.rawBody` HMAC webhook verification, Pino redaction, AES-256-GCM BVN/NIN & account number encryption, rotating refresh tokens with reuse detection, append-only `AuditLog`, `Idempotency-Key` enforcement, and `POST /api/v1/internal/jobs/sweep` overlap locking + 4-part reconciliation.
 
 ---
@@ -31,7 +31,7 @@ PaySplit is an automated salary-splitting backend API built with Node.js (ES mod
 
 - **Node.js** `>= 20` (tested on `v24.16.0`)
 - **MongoDB Atlas** cluster (replica set required for multi-document ACID transactions; M0 free tier works)
-- **Sandbox Accounts:** Paystack test mode (`sk_test_...`), QoreID (`QOREID_CLIENT_ID` + `QOREID_SECRET`), Mailtrap Email Sandbox (`sandbox.smtp.mailtrap.io:2525`)
+- **Sandbox Accounts:** Paystack test mode (`sk_test_...`), Dojah (`DOJAH_APP_ID` + `DOJAH_SECRET_KEY`), Mailtrap Email Sandbox (`sandbox.smtp.mailtrap.io:2525`)
 
 ---
 
@@ -50,7 +50,7 @@ cp .env.development.example .env.development.local
 cp .env.development.example .env.test.local
 ```
 
-Populate `.env.development.local` with your development Atlas URI, 32+ character JWT secrets, a base64 32-byte `ENCRYPTION_KEY`, Paystack (`PAYSTACK_SECRET_KEY`), QoreID (`QOREID_CLIENT_ID`, `QOREID_SECRET`, `QOREID_BASE_URL`), and Mailtrap sandbox credentials, `JOBS_SECRET`, and `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD`.
+Populate `.env.development.local` with your development Atlas URI, 32+ character JWT secrets, a base64 32-byte `ENCRYPTION_KEY`, Paystack (`PAYSTACK_SECRET_KEY`), Dojah (`DOJAH_APP_ID`, `DOJAH_SECRET_KEY`, `DOJAH_BASE_URL=https://sandbox.dojah.io`), Mailtrap sandbox credentials, `JOBS_SECRET`, and `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD`.
 
 Set `MONGODB_URI` in `.env.test.local` to a dedicated test database whose name **ends in `_test`** (for example `.../paysplit_test?...`). The test harness in [`tests/helpers/db.js`](tests/helpers/db.js) refuses to connect or wipe data unless the database name ends with `_test`.
 
@@ -106,11 +106,10 @@ npm audit
 This repository includes a Render Blueprint in [`render.yaml`](render.yaml):
 
 1. Push the repository to GitHub/GitLab and create a **Web Service** on Render pointing to [`render.yaml`](render.yaml) (`npm ci --omit=dev`, `npm start`, `healthCheckPath: /health`).
-2. Set the `sync: false` secrets in the Render dashboard (`MONGODB_URI`, `CLIENT_URLS`, `ENCRYPTION_KEY`, `PAYSTACK_SECRET_KEY`, `QOREID_CLIENT_ID`, `QOREID_SECRET`, `SMTP_USER`, `SMTP_PASS`, `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD`).
+2. Set the `sync: false` secrets in the Render dashboard (`MONGODB_URI`, `CLIENT_URLS`, `ENCRYPTION_KEY`, `PAYSTACK_SECRET_KEY`, `DOJAH_APP_ID`, `DOJAH_SECRET_KEY`, `SMTP_USER`, `SMTP_PASS`, `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD`).
 3. Run `npm run seed:admin` once from the Render Shell to seed the admin account.
 4. Register provider webhooks against your live domain:
    - **Paystack Webhook URL:** `https://paysplit-7w9b.onrender.com/api/v1/webhooks/paystack`
-   - **QoreID Webhook URL:** `https://paysplit-7w9b.onrender.com/api/v1/webhooks/kyc/qoreid`
 5. Configure an external cron pinger (such as cron-job.org) every 5 minutes to call:
    - `POST https://paysplit-7w9b.onrender.com/api/v1/internal/jobs/sweep`
    - Header: `x-jobs-secret: <JOBS_SECRET from Render env>`
@@ -131,7 +130,7 @@ Optionally pass `JOBS_SECRET` and `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD` in 
 
 Follow [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) (or run the Postman collection top-to-bottom via Collection Runner):
 1. Signup -> capture OTP in Mailtrap -> verify email -> complete `PATCH /api/v1/me` profile.
-2. Submit QoreID sandbox KYC (`BVN: 95888168924`, face-verification base64 selfie) -> `APPROVED`.
+2. Submit Dojah sandbox KYC (`BVN: 22222222222` or NIN: `70123456789`, plus a base64 selfie) -> `APPROVED`.
 3. Provision Paystack dedicated salary account (`POST /api/v1/salary-account`).
 4. Create internal Wallet(s), resolve & save Beneficiary, create & activate prioritized Split Rules.
 5. Admin triggers `POST /api/v1/admin/payins` -> complete Paystack test checkout (`authorizationUrl`) -> Paystack delivers signed `charge.success` webhook -> split executes automatically -> inspect JSON receipt, CSV statement, dashboard, and `GET /api/v1/admin/reconciliation`.

@@ -60,7 +60,7 @@ function sanitizeKycRecord(record, user, env) {
 }
 
 /**
- * Responsibility: Orchestrate regional KYC identity verification, liveness verification, and webhook updates.
+ * Responsibility: Orchestrate regional KYC identity and liveness verification.
  * Inputs: Authenticated userId, BVN/NIN or liveness payloads, request metadata, and VerificationProvider port.
  * Outputs: Sanitized KycRecord status (encrypted BVN/NIN never returned or logged).
  * Dependencies: models/KycRecord.js, models/User.js, providers/kyc/index.js, services/audit.js, services/notification.js.
@@ -263,77 +263,6 @@ export function createKycService({
       }
       const record = await KycRecordModel.findOne({ userId }).lean();
       return sanitizeKycRecord(record, user, env);
-    },
-
-    async handleWebhook({ providerName, rawBody, headers, payload }) {
-      const normalizedProvider = String(providerName || '').trim().toUpperCase();
-      if (normalizedProvider !== 'QOREID') {
-        throw ApiError.notFound('Unsupported KYC webhook provider', 'UNSUPPORTED_WEBHOOK_PROVIDER');
-      }
-
-      const provider = selectKycProvider('NG', { env, customAdapters: customKycAdapters });
-      if (!provider.verifyWebhookSignature(rawBody, headers)) {
-        throw ApiError.unauthorized('Invalid KYC webhook signature', 'INVALID_WEBHOOK_SIGNATURE');
-      }
-
-      const parsed = provider.parseWebhook(payload);
-      if (!parsed.providerRef) {
-        return { processed: false, reason: 'MISSING_REFERENCE' };
-      }
-
-      const record = await KycRecordModel.findOne({ providerRef: parsed.providerRef });
-      if (!record) {
-        return { processed: false, reason: 'RECORD_NOT_FOUND' };
-      }
-
-      // Do not regress an already approved record unless provider flags re-verification.
-      if (
-        record.status === KYC_STATUSES.APPROVED &&
-        parsed.status !== KYC_STATUSES.REVERIFICATION_REQUIRED
-      ) {
-        return { processed: true, ignored: true };
-      }
-
-      const nextLiveness = parsed.livenessVerified ? 'VERIFIED' : 'FAILED';
-      const nextStatus =
-        record.identityStatus === 'VERIFIED' && nextLiveness === 'VERIFIED'
-          ? parsed.status
-          : parsed.status === KYC_STATUSES.APPROVED
-            ? KYC_STATUSES.IN_PROGRESS
-            : parsed.status;
-
-      record.livenessStatus = nextLiveness;
-      record.livenessScore = parsed.livenessScore ?? record.livenessScore;
-      record.status = nextStatus;
-      record.failureReason = parsed.reason || null;
-      if (nextStatus === KYC_STATUSES.APPROVED && !record.verifiedAt) {
-        record.verifiedAt = new Date();
-      }
-      await record.save();
-
-      const user = await UserModel.findByIdAndUpdate(
-        record.userId,
-        { $set: { kycStatus: nextStatus } },
-        { returnDocument: 'after' }
-      );
-
-      if (user) {
-        await notificationService.notify({
-          user,
-          event: NOTIFICATION_EVENTS.KYC_RESULT,
-          refId: `kyc-wh:${parsed.eventId || record._id}:${nextStatus}`,
-          title: `KYC status updated: ${nextStatus}`,
-          message: record.failureReason || `Your KYC status is now ${nextStatus}.`,
-          mandatory: true,
-          emailTemplate: kycResultTemplate({
-            firstName: user.firstName,
-            status: nextStatus,
-            reason: record.failureReason
-          })
-        });
-      }
-
-      return { processed: true, status: nextStatus };
     }
   };
 }

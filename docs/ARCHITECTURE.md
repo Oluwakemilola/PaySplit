@@ -9,7 +9,7 @@ PaySplit separates HTTP transport, business logic, double-entry accounting, pure
 3. **Services (`services/`):** Own business rules, eligibility defense-in-depth checks, MongoDB transactions, audit logging, and notification dispatch.
    - `services/splitEngine.js` is **strictly pure**: imports only `config/constants.js` and `utils/money.js` (no DB, no clocks, no network, no randomness).
    - `services/ledger.js` is **provider-free**: imports only Mongoose models and `utils/money.js`.
-4. **Providers & Ports (`providers/`):** `PaymentProvider` (`providers/payment/paystack.adapter.js`), `VerificationProvider` (`providers/kyc/index.js` region router -> `qoreid.adapter.js`), and `EmailProvider` (`providers/email/smtp.adapter.js`). Core services (`execution.js`, `transfer.js`, `paystackWebhook.js`, `jobs/sweeper.js`) receive provider ports via dependency injection and **never** import concrete adapters.
+4. **Providers & Ports (`providers/`):** `PaymentProvider` (`providers/payment/paystack.adapter.js`), `VerificationProvider` (`providers/kyc/index.js` region router -> `dojah.adapter.js`), and `EmailProvider` (`providers/email/smtp.adapter.js`). Core services (`execution.js`, `transfer.js`, `paystackWebhook.js`, `jobs/sweeper.js`) receive provider ports via dependency injection and **never** import concrete adapters.
 5. **Automated Boundary Enforcement:** [`tests/unit/split-engine.test.js`](../tests/unit/split-engine.test.js), [`tests/unit/execution-transfer.test.js`](../tests/unit/execution-transfer.test.js), and [`tests/unit/sweeper-security.test.js`](../tests/unit/sweeper-security.test.js) assert these dependency boundaries automatically.
 
 ---

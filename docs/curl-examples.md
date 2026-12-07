@@ -52,16 +52,16 @@ curl -s -X PATCH "$BASE_URL/api/v1/me" \
   }'
 ```
 
-## 3. QoreID Sandbox KYC & Dedicated Salary Account
+## 3. Dojah Sandbox KYC & Dedicated Salary Account
 
 ```bash
-# Submit demo BVN (95888168924) or NIN (63184876213) for Bunch Dillon
+# Submit sandbox BVN (22222222222) or NIN (70123456789)
 curl -s -X POST "$BASE_URL/api/v1/kyc/identity" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"idType":"BVN","idNumber":"95888168924"}'
+  -d '{"idType":"BVN","idNumber":"22222222222"}'
 
-# Submit base64 selfie image for biometric face verification
+# Submit a base64 selfie image for Dojah selfie match and liveness checks
 curl -s -X POST "$BASE_URL/api/v1/kyc/liveness" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \

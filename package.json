@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
+    "dev:approve-kyc": "node scripts/devApproveKyc.js",
     "seed:admin": "node scripts/seedAdmin.js",
     "smoke": "node scripts/smokeTest.js",
     "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\"",
