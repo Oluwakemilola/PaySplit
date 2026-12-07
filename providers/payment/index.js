@@ -1,4 +1,6 @@
 import { createPaystackAdapter } from './paystack.adapter.js';
+import { createMockDvaAdapter } from './mockDva.adapter.js';
+import { logger } from '../../utils/logger.js';
 
 /**
  * Responsibility: Expose the PaymentProvider port so core services stay decoupled from Paystack.
@@ -7,8 +9,11 @@ import { createPaystackAdapter } from './paystack.adapter.js';
  * Dependencies: providers/payment/paystack.adapter.js.
  */
 export function createPaymentProvider(env, customAdapter = null) {
-  if (customAdapter) {
-    return customAdapter;
+  const provider = customAdapter || createPaystackAdapter(env);
+  if (!env.MOCK_PAYSTACK_DVA) {
+    return provider;
   }
-  return createPaystackAdapter(env);
+
+  logger.warn('MOCK_PAYSTACK_DVA enabled: salary accounts are simulated and cannot receive bank transfers');
+  return createMockDvaAdapter(provider);
 }

@@ -17,6 +17,10 @@ For local/Postman testing only, run `npm run dev:approve-kyc -- <email>` to mark
 
 For the Postman collection, use its signup user `chidi@example.com` (Chidi Okafor), verify the email, and complete the NG profile. The Dojah sandbox BVN is `22222222222`; the NIN is `70123456789`. Use separate newly signed-up users to exercise each ID type.
 
+### Development-only mock salary account
+
+If Paystack has not enabled Dedicated NUBAN, set `MOCK_PAYSTACK_DVA=true` in the active `.env.development.local` for local testing, or in the Render service's Environment settings and redeploy. Keep Render's `NODE_ENV=production`; the explicit flag enables the mock there too. Provisioning returns a deterministic account labeled `MOCK`; it is fictional and cannot receive real bank transfers. This is for demos only, not live accounts. Other payment operations still use the configured provider. Remove the flag to restore Paystack DVA provisioning.
+
 > **Why integration suites run serially (`--test-concurrency=1`):** Every integration test file connects to the same Atlas `_test` database from `.env.test.local` and calls `clearTestDatabase()` in `beforeEach` / `after` to start from a clean slate. Running test files concurrently causes suites to wipe each other's users, sessions, and ledgers mid-flight (producing spurious `401`s, missing records, and count mismatches). Therefore `test`, `test:integration`, and `test:coverage` in `package.json` pass `--test-concurrency=1`.
 
 ## Phase 0: Running Feasibility Spikes

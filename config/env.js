@@ -28,6 +28,7 @@ const envSchema = z.object({
     }),
   PAYSTACK_SECRET_KEY: z.string().min(1, 'PAYSTACK_SECRET_KEY is required'),
   PAYSTACK_BASE_URL: z.string().url().default('https://api.paystack.co'),
+  MOCK_PAYSTACK_DVA: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   DOJAH_APP_ID: z.string().min(1, 'DOJAH_APP_ID is required'),
   DOJAH_SECRET_KEY: z.string().min(1, 'DOJAH_SECRET_KEY is required'),
   DOJAH_BASE_URL: z.string().url().default('https://sandbox.dojah.io'),

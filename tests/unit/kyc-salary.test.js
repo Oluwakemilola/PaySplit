@@ -5,6 +5,7 @@ import { KYC_ID_TYPES, KYC_STATUSES, SALARY_ACCOUNT_STATUSES } from '../../confi
 import { requireKycApproved } from '../../middlewares/requireKycApproved.js';
 import { createDojahAdapter, mapDojahStatus } from '../../providers/kyc/dojah.adapter.js';
 import { selectKycProvider } from '../../providers/kyc/index.js';
+import { createPaymentProvider } from '../../providers/payment/index.js';
 import { createPaystackAdapter } from '../../providers/payment/paystack.adapter.js';
 import { createKycService } from '../../services/kyc.js';
 import { createSalaryAccountService } from '../../services/salaryAccount.js';
@@ -12,6 +13,48 @@ import { decryptSensitive } from '../../utils/crypto.js';
 import { buildTestEnv } from '../helpers/testApp.js';
 
 describe('Phase 3: KYC, Dojah/Paystack adapters, eligibility, and SalaryAccount', () => {
+  it('creates a clearly labeled deterministic mock salary account without calling the real DVA API', async () => {
+    let realCustomerCalls = 0;
+    let realDvaCalls = 0;
+    const env = buildTestEnv({ NODE_ENV: 'production', MOCK_PAYSTACK_DVA: 'true' });
+    const mockProvider = createPaymentProvider(env, {
+      name: 'PAYSTACK',
+      async createCustomer() {
+        realCustomerCalls += 1;
+        throw new Error('Mock customer creation should not call Paystack');
+      },
+      async createCollectionAccount() {
+        realDvaCalls += 1;
+        throw new Error('Mock DVA creation should not call Paystack');
+      },
+      async createRecipient() {
+        return { recipientCode: 'RCP_real_passthrough' };
+      }
+    });
+
+    const customer = await mockProvider.createCustomer({ email: 'demo@example.com' });
+    const account = await mockProvider.createCollectionAccount({
+      customerCode: customer.providerCustomerCode
+    });
+    const repeatedAccount = await mockProvider.createCollectionAccount({
+      customerCode: customer.providerCustomerCode
+    });
+
+    assert.equal(realCustomerCalls, 0);
+    assert.equal(realDvaCalls, 0);
+    assert.equal(account.provider, 'MOCK');
+    assert.equal(account.bankName, 'PaySplit Test Bank (MOCK)');
+    assert.match(account.accountNumber, /^999\d{7}$/);
+    assert.equal(account.accountNumber, repeatedAccount.accountNumber);
+    assert.equal(account.nextStep, 'MOCK_ONLY_NOT_A_REAL_ACCOUNT');
+    assert.deepEqual(await mockProvider.createRecipient(), { recipientCode: 'RCP_real_passthrough' });
+
+    assert.equal(
+      buildTestEnv({ NODE_ENV: 'production', MOCK_PAYSTACK_DVA: 'true' }).MOCK_PAYSTACK_DVA,
+      true
+    );
+  });
+
   it('Dojah adapter sends documented BVN/NIN lookup, selfie, and liveness requests', async () => {
     const env = buildTestEnv();
     const captured = [];

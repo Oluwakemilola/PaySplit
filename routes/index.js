@@ -65,7 +65,7 @@ export function createApiRouter({ env, checkDatabaseReady, limiters, providers =
   const router = Router();
 
   const emailProvider = providers.emailProvider || createEmailProvider(env);
-  const paymentProvider = providers.paymentProvider || createPaymentProvider(env);
+  const paymentProvider = createPaymentProvider(env, providers.paymentProvider);
   const customKycAdapters = providers.customKycAdapters || {};
 
   const auditService = createAuditService();
