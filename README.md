@@ -136,4 +136,6 @@ Follow [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) for the guided flow. The Pos
 2. Submit Dojah sandbox KYC (`BVN: 22222222222` or NIN: `70123456789`, plus a base64 selfie) -> `APPROVED`.
 3. Provision a salary account (`POST /api/v1/salary-account`); use the optional DVA mock above if Paystack has not enabled DVA provisioning.
 4. Create internal Wallet(s), resolve & save Beneficiary, create & activate prioritized Split Rules.
+
+Demo Video Link: https://drive.google.com/file/d/1ndz4BD3DhipqvE2AFhWV5Qm_yqPL5i6L/view?usp=sharing
 5. Admin triggers `POST /api/v1/admin/payins` -> complete Paystack test checkout (`authorizationUrl`) -> Paystack delivers signed `charge.success` webhook -> split executes automatically -> inspect JSON receipt, CSV statement, dashboard, and `GET /api/v1/admin/reconciliation`.
