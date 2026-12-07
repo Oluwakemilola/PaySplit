@@ -52,6 +52,8 @@ cp .env.development.example .env.test.local
 
 Populate `.env.development.local` with your development Atlas URI, 32+ character JWT secrets, a base64 32-byte `ENCRYPTION_KEY`, Paystack (`PAYSTACK_SECRET_KEY`), Dojah (`DOJAH_APP_ID`, `DOJAH_SECRET_KEY`, `DOJAH_BASE_URL=https://sandbox.dojah.io`), Mailtrap sandbox credentials, `JOBS_SECRET`, and `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD`.
 
+If Paystack has not enabled Dedicated Virtual Account provisioning for your business, set `MOCK_PAYSTACK_DVA=true` for a demo. This simulates customer and salary-account provisioning only; the generated account is fictional and cannot receive bank transfers. Other payment operations still use the configured Paystack provider. The default is `false`.
+
 Set `MONGODB_URI` in `.env.test.local` to a dedicated test database whose name **ends in `_test`** (for example `.../paysplit_test?...`). The test harness in [`tests/helpers/db.js`](tests/helpers/db.js) refuses to connect or wipe data unless the database name ends with `_test`.
 
 Generate a valid 32-byte base64 `ENCRYPTION_KEY`:
@@ -107,6 +109,7 @@ This repository includes a Render Blueprint in [`render.yaml`](render.yaml):
 
 1. Push the repository to GitHub/GitLab and create a **Web Service** on Render pointing to [`render.yaml`](render.yaml) (`npm ci --omit=dev`, `npm start`, `healthCheckPath: /health`).
 2. Set the `sync: false` secrets in the Render dashboard (`MONGODB_URI`, `CLIENT_URLS`, `ENCRYPTION_KEY`, `PAYSTACK_SECRET_KEY`, `DOJAH_APP_ID`, `DOJAH_SECRET_KEY`, `SMTP_USER`, `SMTP_PASS`, `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD`).
+   - If Paystack DVA provisioning is unavailable, optionally set `MOCK_PAYSTACK_DVA=true` in the Render dashboard for demo account provisioning only. The account is fictional and cannot receive bank transfers; leave this unset for real Paystack DVA provisioning.
 3. Run `npm run seed:admin` once from the Render Shell to seed the admin account.
 4. Register provider webhooks against your live domain:
    - **Paystack Webhook URL:** `https://paysplit-7w9b.onrender.com/api/v1/webhooks/paystack`
@@ -128,9 +131,9 @@ Optionally pass `JOBS_SECRET` and `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD` in 
 
 ## How to Trigger the Demo Flow
 
-Follow [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) (or run the Postman collection top-to-bottom via Collection Runner):
+Follow [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) for the guided flow. The Postman collection is a semi-manual aid, not a fully unattended Collection Runner: paste the email OTP from Mailtrap, configure the admin credentials, and use a fresh signup email for each run.
 1. Signup -> capture OTP in Mailtrap -> verify email -> complete `PATCH /api/v1/me` profile.
 2. Submit Dojah sandbox KYC (`BVN: 22222222222` or NIN: `70123456789`, plus a base64 selfie) -> `APPROVED`.
-3. Provision Paystack dedicated salary account (`POST /api/v1/salary-account`).
+3. Provision a salary account (`POST /api/v1/salary-account`); use the optional DVA mock above if Paystack has not enabled DVA provisioning.
 4. Create internal Wallet(s), resolve & save Beneficiary, create & activate prioritized Split Rules.
 5. Admin triggers `POST /api/v1/admin/payins` -> complete Paystack test checkout (`authorizationUrl`) -> Paystack delivers signed `charge.success` webhook -> split executes automatically -> inspect JSON receipt, CSV statement, dashboard, and `GET /api/v1/admin/reconciliation`.
